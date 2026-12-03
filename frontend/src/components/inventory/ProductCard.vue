@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { triggerHaptic } from '@/utils/haptics'
 import type { LocalInventoryItem } from '@/db/types'
 import { getFreshnessInfo, formatQuantity } from '@/utils/freshness'
-import { Edit3, Trash2, CloudOff, ChevronRight, Apple, Beef, Milk, Fish, Wheat, Sparkles } from 'lucide-vue-next'
+import { Edit3, Trash2, CloudOff, ChevronRight, Apple, Beef, Milk, Fish, Wheat, Sparkles, CalendarOff, CheckCircle2, Clock3, AlertTriangle } from 'lucide-vue-next'
 
 const props = defineProps<{
   item: LocalInventoryItem
@@ -17,11 +17,13 @@ const emit = defineEmits<{
 const showActions = ref(false)
 
 const freshness = computed(() => getFreshnessInfo(props.item.expirationDate))
-const freshnessSymbol = computed(() => {
-  if (freshness.value.status === 'danger') return '⚠️'
-  if (freshness.value.status === 'warning') return '⏳'
-  return '✓'
-})
+const freshnessIcons = {
+  none: CalendarOff,
+  fresh: CheckCircle2,
+  warning: Clock3,
+  danger: AlertTriangle,
+} as const
+const freshnessIcon = computed(() => freshnessIcons[freshness.value.status])
 const formattedQuantity = computed(() =>
   formatQuantity(props.item.amount, props.item.unit, props.item.approximateQuantity)
 )
@@ -99,8 +101,10 @@ function handleDelete() {
         <div
           class="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium"
           :style="{ backgroundColor: freshness.color + '15', color: freshness.color }"
+          role="status"
+          :aria-label="freshness.label"
         >
-          <span class="text-[11px] leading-none">{{ freshnessSymbol }}</span>
+          <component :is="freshnessIcon" class="w-3 h-3 shrink-0" aria-hidden="true" />
           <span>{{ freshness.label }}</span>
         </div>
       </div>

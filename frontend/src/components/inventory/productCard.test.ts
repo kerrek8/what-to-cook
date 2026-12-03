@@ -27,6 +27,12 @@ describe('ProductCard Tailwind Implementation', () => {
   it('provides accessible role and semantic freshness symbol', () => {
     expect(content).toContain('role="button"')
     expect(content).toContain('aria-expanded')
-    expect(content).toContain('freshnessSymbol')
+    expect(content).toContain('freshnessIcons')
+    expect(content).toContain('none: CalendarOff')
+    expect(content).toContain('fresh: CheckCircle2')
+    expect(content).toContain('warning: Clock3')
+    expect(content).toContain('danger: AlertTriangle')
+    expect(content).toContain('aria-hidden="true"')
+    expect(content).not.toMatch(/[⚠️⏳✓]/)
   })
 })

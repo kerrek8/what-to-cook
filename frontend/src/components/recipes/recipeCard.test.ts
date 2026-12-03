@@ -17,4 +17,10 @@ describe('RecipeCard Match Count Display', () => {
     expect(content).toContain('missing_ingredients?.length')
     expect(content).not.toContain('props.matchItem.missing_ingredients.length')
   })
+
+  it('uses an accessible Lucide flame icon for saving ingredients', () => {
+    expect(content).toContain('import { Clock, ChefHat, Flame, Heart }')
+    expect(content).toContain('<Flame :size="14" aria-hidden="true" />')
+    expect(content).not.toContain('🔥')
+  })
 })

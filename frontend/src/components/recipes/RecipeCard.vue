@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Clock, ChefHat, Heart } from 'lucide-vue-next'
+import { Clock, ChefHat, Flame, Heart } from 'lucide-vue-next'
 import type { RecipeResponse, RecipeMatchItem } from '@/types/recipe'
 import { useRecipeStore } from '@/stores/recipe'
 import { getImageUrl } from '@/utils/imageUrl'
@@ -149,7 +149,8 @@ function onFavoriteClick(e: MouseEvent) {
           v-if="savingIngredients && savingIngredients.length > 0"
           class="backdrop-blur-md bg-rose-950/80 border border-rose-400/40 text-rose-100 font-semibold px-2.5 py-1 rounded-full text-xs shadow-sm flex items-center gap-1.5"
         >
-          🔥 Спасает {{ savingIngredients[0].name }}
+          <Flame :size="14" aria-hidden="true" />
+          <span>Спасает {{ savingIngredients[0].name }}</span>
         </span>
       </div>
 
