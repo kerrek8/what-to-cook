@@ -168,7 +168,7 @@ whatcook/
 │   ├── tech-stack.md         # Описание технологий и архитектурных решений
 │   ├── roadmap.md            # Детальная дорожная карта этапов MVP
 │   └── recipe-pipeline.md    # Описание нейросетевого пайплайна рецептов
-├── frontend/                 # Клиентская часть (Vue 3 + Vite + Vant UI + PWA)
+├── frontend/                 # Клиентская часть (Vue 3 + Vite + Tailwind CSS + Lucide + PWA)
 │   ├── src/
 │   │   ├── api/              # HTTP-клиент Axios с интерцепторами токенов
 │   │   ├── components/       # Компоненты UI (карточки, таймер, шторки добавления)
@@ -177,7 +177,7 @@ whatcook/
 │   │   ├── utils/            # Утилиты (imageUrl, freshness, push)
 │   │   └── views/            # Экраны (Холодильник, Рецепты, Список покупок, Профиль)
 │   ├── public/               # PWA манифест, сгенерированные иконки
-│   ├── package.json          # Версионирование (v0.6.0) и зависимости bun
+│   ├── package.json          # Версионирование (v0.10.1) и зависимости Bun
 │   ├── bun.lock              # Текстовый файл блокировки версий зависимостей (Bun)
 │   └── vite.config.ts        # Конфигурация Vite и PWA плагина
 ├── backend/                  # Серверная часть (Golang / Gin)
@@ -193,7 +193,7 @@ whatcook/
 │   │   ├── service/          # Сервисный слой, RecipeWorker, ExpirationWorker
 │   │   ├── storage/          # LocalStorage и утилита OptimizeRecipeImage
 │   │   └── store/            # Сгенерированный код SQLC
-│   ├── migrations/           # Миграции схемы и сид-данных (000001–000003)
+│   ├── migrations/           # Миграции схемы и сид-данных (`000001`–`000005`)
 │   ├── uploads/              # Локальные медиафайлы рецептов (512x512 JPEG)
 │   └── sqlc.yaml             # Конфигурация компилятора SQLC
 ├── docker-compose.yml        # Оркестрация локальных контейнеров
