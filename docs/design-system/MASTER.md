@@ -21,7 +21,7 @@ WhatCook использует спокойную editorial-подачу для �
 
 ## 2. Цветовая палитра (Runtime Palette)
 
-### 2.1. Основная гамма
+### 2.1. Отрисовываемые значения
 * **Canvas** (`#FAF7F2`): фактический фон `body` и мобильного контейнера.
 * **Text** (`#18181B`): фактический основной цвет текста приложения.
 * **Primary Emerald** (`#064E3B`): базовый цвет действий и акцентных границ.
@@ -40,6 +40,9 @@ WhatCook использует спокойную editorial-подачу для �
 * **Warning / expiring**: `#ff9800` (1–3 дня).
 * **Danger / expired**: `#f44336` (сегодня или просрочен).
 * **No expiration**: `#969799`.
+
+### 2.4. Существующие, но не являющиеся единым rendered-контрактом значения
+В импортированном `frontend/src/assets/tokens.css` сохранены отдельные исторические CSS custom properties: brand `#153E2E`, `#235440`, `#0E2E21`, canvas `#F9F7F2`, Cook Mode `#111613` и `#19221D`. В `frontend/src/assets/main.css` также определены legacy-переменные `--canvas-bg: #F8FAFC` и emerald aliases. Эти переменные документируются для трассировки исходников; фактический `body`/`.mobile-container` canvas остаётся `#FAF7F2`, а rendered Cook Mode задаётся компонентом.
 
 ---
 
