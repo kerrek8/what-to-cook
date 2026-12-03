@@ -1,6 +1,16 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { createSSRApp } from 'vue'
+import { renderToString } from '@vue/server-renderer'
 import fs from 'fs'
 import path from 'path'
+import RecipeCard from './RecipeCard.vue'
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}))
+vi.mock('@/stores/recipe', () => ({
+  useRecipeStore: () => ({ toggleFavorite: vi.fn() }),
+}))
 
 describe('RecipeCard Match Count Display', () => {
   const filePath = path.resolve(__dirname, 'RecipeCard.vue')
@@ -22,5 +32,16 @@ describe('RecipeCard Match Count Display', () => {
     expect(content).toContain('import { Clock, ChefHat, Flame, Heart }')
     expect(content).toContain('<Flame :size="14" aria-hidden="true" />')
     expect(content).not.toContain('🔥')
+  })
+
+  it('renders the flame icon and Russian saving badge text without the removed emoji', async () => {
+    const app = createSSRApp(RecipeCard, {
+      recipe: { id: 1, title: 'Суп', description: 'Суп', difficulty: 'easy', cooking_time_minutes: 20, image_url: null, is_favorite: false },
+      savingIngredients: [{ id: 2, name: 'Молоко' }],
+    })
+    const html = await renderToString(app)
+    expect(html).toContain('lucide-flame-icon')
+    expect(html).toContain('Спасает Молоко')
+    expect(html).not.toContain('🔥')
   })
 })

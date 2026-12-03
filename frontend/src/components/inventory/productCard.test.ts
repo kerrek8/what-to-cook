@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest'
+import { createSSRApp } from 'vue'
+import { renderToString } from '@vue/server-renderer'
 import fs from 'fs'
 import path from 'path'
+import ProductCard from './ProductCard.vue'
+
+function dateOffset(days: number) {
+  const date = new Date()
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() + days)
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
 
 describe('ProductCard Tailwind Implementation', () => {
   const filePath = path.resolve(__dirname, 'ProductCard.vue')
@@ -24,7 +34,7 @@ describe('ProductCard Tailwind Implementation', () => {
     expect(content).toContain('freshness')
   })
 
-  it('provides accessible role and semantic freshness symbol', () => {
+  it('provides accessible role and semantic freshness icon contract', () => {
     expect(content).toContain('role="button"')
     expect(content).toContain('aria-expanded')
     expect(content).toContain('freshnessIcons')
@@ -34,5 +44,21 @@ describe('ProductCard Tailwind Implementation', () => {
     expect(content).toContain('danger: AlertTriangle')
     expect(content).toContain('aria-hidden="true"')
     expect(content).not.toMatch(/[⚠️⏳✓]/)
+  })
+
+  it.each([
+    ['none', undefined, 'calendar-off', 'Без срока'],
+    ['fresh', dateOffset(10), 'circle-check', 'Годен еще'],
+    ['warning', dateOffset(1), 'triangle-alert', 'Остался 1 день'],
+    ['danger', dateOffset(-1), 'alert-triangle', 'Истек'],
+  ])('renders the %s status icon and Russian label', async (_status, expirationDate, iconName, label) => {
+    const app = createSSRApp(ProductCard, {
+      item: { id: 1, name: 'Молоко', category: 'Молочные', amount: 1, unit: 'л', expirationDate },
+    })
+    const html = await renderToString(app)
+    expect(html).toContain('<svg')
+    expect(html).toContain('aria-hidden="true"')
+    expect(html).toContain(label)
+    expect(html).not.toMatch(/[⚠️⏳✓]/)
   })
 })
