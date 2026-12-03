@@ -24,7 +24,7 @@ WhatCook использует спокойную editorial-подачу для �
 ### 2.1. Отрисовываемые значения
 * **Canvas** (`#FAF7F2`): фактический фон `body` и мобильного контейнера.
 * **Text** (`#18181B`): фактический основной цвет текста приложения.
-* **Primary Emerald** (`#064E3B`): базовый цвет действий и акцентных границ.
+* **Primary Emerald / rendered actions** (`#165337`): фактический базовый цвет primary-действий; Tailwind `emerald-950`/`emerald-900` в runtime и prototype отображаются как `#165337`.
 * **Primary Light** (`#047857`): светлый emerald для активных состояний.
 * **Accent Mint** (`#10B981`): яркий emerald/mint для акцентов и прогресса.
 * **Surface Card** (`#FFFFFF`): карточки и панели.
@@ -42,7 +42,7 @@ WhatCook использует спокойную editorial-подачу для �
 * **No expiration**: `#969799`.
 
 ### 2.4. Существующие, но не являющиеся единым rendered-контрактом значения
-В импортированном `frontend/src/assets/tokens.css` сохранены отдельные исторические CSS custom properties: brand `#153E2E`, `#235440`, `#0E2E21`, canvas `#F9F7F2`, Cook Mode `#111613` и `#19221D`. В `frontend/src/assets/main.css` также определены legacy-переменные `--canvas-bg: #F8FAFC` и emerald aliases. Эти переменные документируются для трассировки исходников; фактический `body`/`.mobile-container` canvas остаётся `#FAF7F2`, а rendered Cook Mode задаётся компонентом.
+В импортированном `frontend/src/assets/tokens.css` сохранены отдельные исторические CSS custom properties: brand `#153E2E`, `#235440`, `#0E2E21`, canvas `#F9F7F2`, Cook Mode `#111613` и `#19221D`. В `frontend/src/assets/main.css` также определены legacy-переменные `--canvas-bg: #F8FAFC`, `--primary-emerald: #064E3B` и emerald aliases; `#064E3B` используется ограниченно как legacy/secondary значение (в CSS variables и отдельных границах), а не как базовый rendered action color. Эти переменные документируются для трассировки исходников; фактический `body`/`.mobile-container` canvas остаётся `#FAF7F2`, а rendered Cook Mode задаётся компонентом.
 
 ---
 
