@@ -98,3 +98,6 @@ test_comparison.html
 AGENTS.md
 docs/superpowers/
 
+
+# Local implementation worktrees
+.worktrees/
