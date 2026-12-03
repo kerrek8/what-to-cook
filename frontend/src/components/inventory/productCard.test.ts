@@ -49,14 +49,15 @@ describe('ProductCard Tailwind Implementation', () => {
   it.each([
     ['none', undefined, 'calendar-off', 'Без срока'],
     ['fresh', dateOffset(10), 'circle-check', 'Годен еще'],
-    ['warning', dateOffset(1), 'triangle-alert', 'Остался 1 день'],
-    ['danger', dateOffset(-1), 'alert-triangle', 'Истек'],
+    ['warning', dateOffset(1), 'clock3', 'Остался 1 день'],
+    ['danger', dateOffset(-1), 'triangle-alert', 'Истек'],
   ])('renders the %s status icon and Russian label', async (_status, expirationDate, iconName, label) => {
     const app = createSSRApp(ProductCard, {
       item: { id: 1, name: 'Молоко', category: 'Молочные', amount: 1, unit: 'л', expirationDate },
     })
     const html = await renderToString(app)
-    expect(html).toContain('<svg')
+    expect(html).toContain(`<svg`)
+    expect(html).toContain(`lucide-${iconName}-icon`)
     expect(html).toContain('aria-hidden="true"')
     expect(html).toContain(label)
     expect(html).not.toMatch(/[⚠️⏳✓]/)
