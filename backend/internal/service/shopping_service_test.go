@@ -406,6 +406,8 @@ func TestShoppingService_Delete_NotFound(t *testing.T) {
 func TestShoppingService_AddMissingFromRecipe(t *testing.T) {
 	uid := uuid.New()
 	recipeID := int32(101)
+	var baseAmount pgtype.Numeric
+	require.NoError(t, baseAmount.Scan("2"))
 
 	createdCount := 0
 	mockStore := &mockShoppingQuerier{
@@ -426,6 +428,7 @@ func TestShoppingService_AddMissingFromRecipe(t *testing.T) {
 					IsPantryEssential: false,
 				},
 				{
+					Amount:            baseAmount,
 					IngredientID:      3,
 					IngredientName:    "Бекон",
 					IsPantryEssential: false,
@@ -456,6 +459,9 @@ func TestShoppingService_AddMissingFromRecipe(t *testing.T) {
 		},
 		createFunc: func(ctx context.Context, arg store.CreateShoppingItemParams) (store.ShoppingListItem, error) {
 			assert.Equal(t, int32(3), arg.IngredientID.Int32)
+			scaledAmount, err := arg.Amount.Float64Value()
+			require.NoError(t, err)
+			assert.Equal(t, float64(6), scaledAmount.Float64)
 			createdCount++
 			return store.ShoppingListItem{
 				ID: pgtype.UUID{Bytes: uuid.New(), Valid: true},
@@ -472,7 +478,7 @@ func TestShoppingService_AddMissingFromRecipe(t *testing.T) {
 	}
 
 	svc := service.NewShoppingService(mockStore)
-	res, err := svc.AddMissingFromRecipe(context.Background(), uid, recipeID)
+	res, err := svc.AddMissingFromRecipe(context.Background(), uid, recipeID, 6)
 
 	require.NoError(t, err)
 	assert.Equal(t, recipeID, res.RecipeID)

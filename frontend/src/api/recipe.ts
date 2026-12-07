@@ -36,10 +36,13 @@ export async function removeFavoriteApi(id: number): Promise<void> {
 }
 
 export async function addMissingIngredientsToShoppingListApi(
-  recipeId: number
+  recipeId: number,
+  servings: number = 2
 ): Promise<AddFromRecipeResponse> {
   const { data } = await apiClient.post<AddFromRecipeResponse>(
-    `/api/v1/shopping-list/from-recipe/${recipeId}`
+    `/api/v1/shopping-list/from-recipe/${recipeId}`,
+    null,
+    { params: { servings } }
   )
   return data
 }

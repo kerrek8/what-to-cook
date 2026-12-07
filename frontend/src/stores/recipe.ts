@@ -327,8 +327,8 @@ export const useRecipeStore = defineStore('recipe', () => {
     }
   }
 
-  async function addMissingToShopping(recipeId: number) {
-    return await addMissingIngredientsToShoppingListApi(recipeId)
+  async function addMissingToShopping(recipeId: number, servings: number = 2) {
+    return await addMissingIngredientsToShoppingListApi(recipeId, servings)
   }
 
   return {

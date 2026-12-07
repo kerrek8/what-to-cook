@@ -25,7 +25,7 @@ type ShoppingService interface {
 	Update(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, req dto.UpdateShoppingItemRequest) (*dto.ShoppingItemResponse, error)
 	SetStatus(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, isBought bool) (*dto.ShoppingItemResponse, error)
 	Delete(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
-	AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32) (*dto.AddFromRecipeResponse, error)
+	AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error)
 	TransferToInventory(ctx context.Context, userID uuid.UUID) (*dto.TransferToInventoryResponse, error)
 }
 
@@ -245,7 +245,7 @@ func (s *shoppingService) Delete(ctx context.Context, userID uuid.UUID, itemID u
 	})
 }
 
-func (s *shoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32) (*dto.AddFromRecipeResponse, error) {
+func (s *shoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
 	_, err := s.store.GetRecipeByID(ctx, recipeID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -288,11 +288,15 @@ func (s *shoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.
 			continue
 		}
 
+		amount := rIng.Amount
+		if baseAmount := numericToFloat(amount); baseAmount != nil {
+			_ = amount.Scan(fmt.Sprintf("%.2f", *baseAmount*float64(servings)/2))
+		}
 		created, err := s.store.CreateShoppingItem(ctx, store.CreateShoppingItemParams{
 			UserID:       pgtype.UUID{Bytes: userID, Valid: true},
 			IngredientID: pgtype.Int4{Int32: rIng.IngredientID, Valid: true},
 			CustomName:   pgtype.Text{String: rIng.IngredientName, Valid: true},
-			Amount:       rIng.Amount,
+			Amount:       amount,
 			Unit:         rIng.Unit,
 			IsBought:     false,
 		})

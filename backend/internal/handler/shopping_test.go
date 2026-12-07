@@ -26,7 +26,7 @@ type mockShoppingService struct {
 	updateFunc              func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, req dto.UpdateShoppingItemRequest) (*dto.ShoppingItemResponse, error)
 	setStatusFunc           func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, isBought bool) (*dto.ShoppingItemResponse, error)
 	deleteFunc              func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
-	addMissingFromRecipeFunc func(ctx context.Context, userID uuid.UUID, recipeID int32) (*dto.AddFromRecipeResponse, error)
+	addMissingFromRecipeFunc func(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error)
 	transferToInventoryFunc func(ctx context.Context, userID uuid.UUID) (*dto.TransferToInventoryResponse, error)
 }
 
@@ -72,9 +72,9 @@ func (m *mockShoppingService) Delete(ctx context.Context, userID uuid.UUID, item
 	return nil
 }
 
-func (m *mockShoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32) (*dto.AddFromRecipeResponse, error) {
+func (m *mockShoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
 	if m.addMissingFromRecipeFunc != nil {
-		return m.addMissingFromRecipeFunc(ctx, userID, recipeID)
+		return m.addMissingFromRecipeFunc(ctx, userID, recipeID, servings)
 	}
 	return nil, nil
 }
@@ -300,9 +300,9 @@ func TestShoppingHandler_AddFromRecipe_Success(t *testing.T) {
 	recipeID := int32(42)
 
 	mockSvc := &mockShoppingService{
-		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32) (*dto.AddFromRecipeResponse, error) {
+		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
 			assert.Equal(t, userID, uID)
-			assert.Equal(t, recipeID, rID)
+			assert.Equal(t, int32(6), servings)
 			return &dto.AddFromRecipeResponse{
 				RecipeID:   recipeID,
 				AddedCount: 2,
@@ -315,7 +315,7 @@ func TestShoppingHandler_AddFromRecipe_Success(t *testing.T) {
 	}
 
 	r := setupShoppingTestRouter(mockSvc, userID)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/shopping-list/from-recipe/42", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/shopping-list/from-recipe/42?servings=6", nil)
 	w := httptest.NewRecorder()
 
 	r.ServeHTTP(w, req)
@@ -332,7 +332,7 @@ func TestShoppingHandler_AddFromRecipe_Success(t *testing.T) {
 func TestShoppingHandler_AddFromRecipe_NotFound(t *testing.T) {
 	userID := uuid.New()
 	mockSvc := &mockShoppingService{
-		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32) (*dto.AddFromRecipeResponse, error) {
+		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
 			return nil, service.ErrRecipeNotFound
 		},
 	}

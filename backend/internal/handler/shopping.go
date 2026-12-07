@@ -178,6 +178,7 @@ func (h *ShoppingHandler) Delete(c *gin.Context) {
 // @Security BearerAuth
 // @Produce json
 // @Param id path int true "Recipe ID"
+// @Param servings query int false "Target recipe servings" default(2)
 // @Success 200 {object} dto.AddFromRecipeResponse
 // @Failure 400 {object} map[string]string
 // @Failure 401 {object} map[string]string
@@ -197,7 +198,17 @@ func (h *ShoppingHandler) AddFromRecipe(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.shoppingService.AddMissingFromRecipe(c.Request.Context(), userID, int32(recipeID))
+	servings := int32(2)
+	if rawServings := c.Query("servings"); rawServings != "" {
+		parsedServings, parseErr := strconv.Atoi(rawServings)
+		if parseErr != nil || parsedServings <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid servings"})
+			return
+		}
+		servings = int32(parsedServings)
+	}
+
+	resp, err := h.shoppingService.AddMissingFromRecipe(c.Request.Context(), userID, int32(recipeID), servings)
 	if err != nil {
 		if errors.Is(err, service.ErrRecipeNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})

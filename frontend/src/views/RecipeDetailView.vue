@@ -139,7 +139,7 @@ async function onAddToShoppingList() {
 
   isAddingToShopping.value = true
   try {
-    await recipeStore.addMissingToShopping(recipe.value.id)
+    await recipeStore.addMissingToShopping(recipe.value.id, currentServings.value)
     await shoppingStore.loadItems(true)
     shoppingAdded.value = true
     toast.show('Недостающие ингредиенты добавлены в список покупок', 'success')
