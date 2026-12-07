@@ -4,11 +4,13 @@ VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: GetUserByEmail :one
-SELECT * FROM users
+SELECT *
+FROM users
 WHERE email = $1 LIMIT 1;
 
 -- name: GetUserByID :one
-SELECT * FROM users
+SELECT *
+FROM users
 WHERE id = $1 LIMIT 1;
 
 -- name: UpdateUserTokenVersion :exec
@@ -17,7 +19,8 @@ SET token_version = token_version + 1, updated_at = NOW()
 WHERE id = $1;
 
 -- name: ListUserExcludedIngredientIDs :many
-SELECT ingredient_id FROM user_excluded_ingredients
+SELECT ingredient_id AS ingredient_id
+FROM user_excluded_ingredients
 WHERE user_id = $1
 ORDER BY ingredient_id ASC;
 
@@ -31,7 +34,8 @@ VALUES ($1, $2)
 ON CONFLICT DO NOTHING;
 
 -- name: ListUserPantryIngredientIDs :many
-SELECT ingredient_id FROM user_pantry_ingredients
+SELECT ingredient_id AS ingredient_id
+FROM user_pantry_ingredients
 WHERE user_id = $1
 ORDER BY ingredient_id ASC;
 

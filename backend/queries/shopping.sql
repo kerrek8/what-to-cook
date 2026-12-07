@@ -1,14 +1,14 @@
 -- name: ListShoppingItemsByUserID :many
 SELECT 
-    s.id,
-    s.user_id,
-    s.ingredient_id,
-    s.custom_name,
-    s.amount,
-    s.unit,
-    s.is_bought,
-    s.created_at,
-    s.updated_at,
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -21,15 +21,15 @@ ORDER BY
 
 -- name: GetShoppingItemByIDAndUserID :one
 SELECT 
-    s.id,
-    s.user_id,
-    s.ingredient_id,
-    s.custom_name,
-    s.amount,
-    s.unit,
-    s.is_bought,
-    s.created_at,
-    s.updated_at,
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -49,7 +49,16 @@ INSERT INTO shopping_list_items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6
 )
-RETURNING *;
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    is_bought AS is_bought,
+    created_at AS created_at,
+    updated_at AS updated_at;
 
 -- name: UpdateShoppingItem :one
 UPDATE shopping_list_items
@@ -61,7 +70,16 @@ SET
     is_bought = COALESCE(sqlc.narg('is_bought'), is_bought),
     updated_at = NOW()
 WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id')
-RETURNING *;
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    is_bought AS is_bought,
+    created_at AS created_at,
+    updated_at AS updated_at;
 
 -- name: SetShoppingItemBoughtStatus :one
 UPDATE shopping_list_items
@@ -69,7 +87,16 @@ SET
     is_bought = $3,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2
-RETURNING *;
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    is_bought AS is_bought,
+    created_at AS created_at,
+    updated_at AS updated_at;
 
 -- name: DeleteShoppingItem :exec
 DELETE FROM shopping_list_items
@@ -79,7 +106,12 @@ WHERE id = $1 AND user_id = $2;
 WITH moved AS (
     DELETE FROM shopping_list_items s
     WHERE s.user_id = $1 AND s.is_bought = TRUE
-    RETURNING s.user_id, s.ingredient_id, s.custom_name, s.amount, s.unit
+    RETURNING
+        s.user_id,
+        s.ingredient_id,
+        s.custom_name,
+        s.amount,
+        s.unit
 )
 INSERT INTO inventory_items (
     user_id,
@@ -97,14 +129,34 @@ SELECT
     m.unit,
     TRUE
 FROM moved m
-RETURNING *;
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    approximate_quantity AS approximate_quantity,
+    in_stock AS in_stock,
+    expiration_date AS expiration_date,
+    created_at AS created_at,
+    updated_at AS updated_at;
 
 -- name: DeleteBoughtShoppingItemsByUserID :exec
 DELETE FROM shopping_list_items
 WHERE user_id = $1 AND is_bought = TRUE;
 
 -- name: GetShoppingItemByIngredientAndUserID :one
-SELECT s.id, s.user_id, s.ingredient_id, s.custom_name, s.amount, s.unit, s.is_bought, s.created_at, s.updated_at
+SELECT
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at
 FROM shopping_list_items s
 WHERE s.user_id = $1 AND s.ingredient_id = $2 AND s.is_bought = FALSE
 LIMIT 1;

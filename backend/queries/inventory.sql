@@ -1,16 +1,16 @@
 -- name: ListInventoryItemsByUserID :many
 SELECT 
-    i.id,
-    i.user_id,
-    i.ingredient_id,
-    i.custom_name,
-    i.amount,
-    i.unit,
-    i.approximate_quantity,
-    i.in_stock,
-    i.expiration_date,
-    i.created_at,
-    i.updated_at,
+    i.id AS id,
+    i.user_id AS user_id,
+    i.ingredient_id AS ingredient_id,
+    i.custom_name AS custom_name,
+    i.amount AS amount,
+    i.unit AS unit,
+    i.approximate_quantity AS approximate_quantity,
+    i.in_stock AS in_stock,
+    i.expiration_date AS expiration_date,
+    i.created_at AS created_at,
+    i.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -23,17 +23,17 @@ ORDER BY
 
 -- name: GetInventoryItemByIDAndUserID :one
 SELECT 
-    i.id,
-    i.user_id,
-    i.ingredient_id,
-    i.custom_name,
-    i.amount,
-    i.unit,
-    i.approximate_quantity,
-    i.in_stock,
-    i.expiration_date,
-    i.created_at,
-    i.updated_at,
+    i.id AS id,
+    i.user_id AS user_id,
+    i.ingredient_id AS ingredient_id,
+    i.custom_name AS custom_name,
+    i.amount AS amount,
+    i.unit AS unit,
+    i.approximate_quantity AS approximate_quantity,
+    i.in_stock AS in_stock,
+    i.expiration_date AS expiration_date,
+    i.created_at AS created_at,
+    i.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -55,7 +55,18 @@ INSERT INTO inventory_items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING *;
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    approximate_quantity AS approximate_quantity,
+    in_stock AS in_stock,
+    expiration_date AS expiration_date,
+    created_at AS created_at,
+    updated_at AS updated_at;
 
 -- name: UpdateInventoryItem :one
 UPDATE inventory_items
@@ -69,7 +80,18 @@ SET
     expiration_date = sqlc.narg('expiration_date'),
     updated_at = NOW()
 WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id')
-RETURNING *;
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    approximate_quantity AS approximate_quantity,
+    in_stock AS in_stock,
+    expiration_date AS expiration_date,
+    created_at AS created_at,
+    updated_at AS updated_at;
 
 -- name: DeleteInventoryItem :exec
 DELETE FROM inventory_items

@@ -14,7 +14,9 @@ import (
 const createIngredient = `-- name: CreateIngredient :one
 INSERT INTO ingredients (name, category, default_unit, is_pantry_essential)
 VALUES ($1, $2, $3, $4)
-RETURNING id, name, category, default_unit, is_pantry_essential, created_at
+RETURNING id AS id, name AS name, category AS category,
+          default_unit AS default_unit, is_pantry_essential AS is_pantry_essential,
+          created_at AS created_at
 `
 
 type CreateIngredientParams struct {
@@ -44,7 +46,10 @@ func (q *Queries) CreateIngredient(ctx context.Context, arg CreateIngredientPara
 }
 
 const getIngredientByID = `-- name: GetIngredientByID :one
-SELECT id, name, category, default_unit, is_pantry_essential, created_at FROM ingredients
+SELECT id AS id, name AS name, category AS category,
+       default_unit AS default_unit, is_pantry_essential AS is_pantry_essential,
+       created_at AS created_at
+FROM ingredients
 WHERE id = $1 LIMIT 1
 `
 
@@ -63,7 +68,10 @@ func (q *Queries) GetIngredientByID(ctx context.Context, id int32) (Ingredient, 
 }
 
 const getIngredientByNameCaseInsensitive = `-- name: GetIngredientByNameCaseInsensitive :one
-SELECT id, name, category, default_unit, is_pantry_essential, created_at FROM ingredients
+SELECT id AS id, name AS name, category AS category,
+       default_unit AS default_unit, is_pantry_essential AS is_pantry_essential,
+       created_at AS created_at
+FROM ingredients
 WHERE LOWER(name) = LOWER($1)
 LIMIT 1
 `
@@ -83,7 +91,10 @@ func (q *Queries) GetIngredientByNameCaseInsensitive(ctx context.Context, lower 
 }
 
 const listIngredients = `-- name: ListIngredients :many
-SELECT id, name, category, default_unit, is_pantry_essential, created_at FROM ingredients
+SELECT id AS id, name AS name, category AS category,
+       default_unit AS default_unit, is_pantry_essential AS is_pantry_essential,
+       created_at AS created_at
+FROM ingredients
 ORDER BY category, name
 `
 
@@ -115,7 +126,10 @@ func (q *Queries) ListIngredients(ctx context.Context) ([]Ingredient, error) {
 }
 
 const searchIngredients = `-- name: SearchIngredients :many
-SELECT id, name, category, default_unit, is_pantry_essential, created_at FROM ingredients
+SELECT id AS id, name AS name, category AS category,
+       default_unit AS default_unit, is_pantry_essential AS is_pantry_essential,
+       created_at AS created_at
+FROM ingredients
 WHERE 
     ($1::text IS NULL OR $1::text = '' OR name ILIKE '%' || $1 || '%')
     AND ($2::text IS NULL OR $2::text = '' OR category = $2)

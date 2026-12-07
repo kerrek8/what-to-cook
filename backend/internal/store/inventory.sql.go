@@ -24,7 +24,18 @@ INSERT INTO inventory_items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, user_id, ingredient_id, custom_name, amount, unit, approximate_quantity, in_stock, expiration_date, created_at, updated_at
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    approximate_quantity AS approximate_quantity,
+    in_stock AS in_stock,
+    expiration_date AS expiration_date,
+    created_at AS created_at,
+    updated_at AS updated_at
 `
 
 type CreateInventoryItemParams struct {
@@ -83,17 +94,17 @@ func (q *Queries) DeleteInventoryItem(ctx context.Context, arg DeleteInventoryIt
 
 const getInventoryItemByIDAndUserID = `-- name: GetInventoryItemByIDAndUserID :one
 SELECT 
-    i.id,
-    i.user_id,
-    i.ingredient_id,
-    i.custom_name,
-    i.amount,
-    i.unit,
-    i.approximate_quantity,
-    i.in_stock,
-    i.expiration_date,
-    i.created_at,
-    i.updated_at,
+    i.id AS id,
+    i.user_id AS user_id,
+    i.ingredient_id AS ingredient_id,
+    i.custom_name AS custom_name,
+    i.amount AS amount,
+    i.unit AS unit,
+    i.approximate_quantity AS approximate_quantity,
+    i.in_stock AS in_stock,
+    i.expiration_date AS expiration_date,
+    i.created_at AS created_at,
+    i.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -149,17 +160,17 @@ func (q *Queries) GetInventoryItemByIDAndUserID(ctx context.Context, arg GetInve
 
 const listInventoryItemsByUserID = `-- name: ListInventoryItemsByUserID :many
 SELECT 
-    i.id,
-    i.user_id,
-    i.ingredient_id,
-    i.custom_name,
-    i.amount,
-    i.unit,
-    i.approximate_quantity,
-    i.in_stock,
-    i.expiration_date,
-    i.created_at,
-    i.updated_at,
+    i.id AS id,
+    i.user_id AS user_id,
+    i.ingredient_id AS ingredient_id,
+    i.custom_name AS custom_name,
+    i.amount AS amount,
+    i.unit AS unit,
+    i.approximate_quantity AS approximate_quantity,
+    i.in_stock AS in_stock,
+    i.expiration_date AS expiration_date,
+    i.created_at AS created_at,
+    i.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -235,7 +246,18 @@ SET
     expiration_date = $7,
     updated_at = NOW()
 WHERE id = $8 AND user_id = $9
-RETURNING id, user_id, ingredient_id, custom_name, amount, unit, approximate_quantity, in_stock, expiration_date, created_at, updated_at
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    approximate_quantity AS approximate_quantity,
+    in_stock AS in_stock,
+    expiration_date AS expiration_date,
+    created_at AS created_at,
+    updated_at AS updated_at
 `
 
 type UpdateInventoryItemParams struct {

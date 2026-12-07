@@ -56,6 +56,7 @@ type RecipeFavorite struct {
 	UserID    pgtype.UUID        `json:"user_id"`
 	RecipeID  int32              `json:"recipe_id"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID        pgtype.UUID        `json:"id"`
 }
 
 type RecipeIngredient struct {
@@ -103,10 +104,12 @@ type UserExcludedIngredient struct {
 	UserID       pgtype.UUID        `json:"user_id"`
 	IngredientID int32              `json:"ingredient_id"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ID           pgtype.UUID        `json:"id"`
 }
 
 type UserPantryIngredient struct {
 	UserID       pgtype.UUID        `json:"user_id"`
 	IngredientID int32              `json:"ingredient_id"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ID           pgtype.UUID        `json:"id"`
 }

@@ -93,7 +93,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, name, token_version, created_at, updated_at, avatar_url, has_custom_pantry FROM users
+SELECT id, email, password_hash, name, token_version, created_at, updated_at, avatar_url, has_custom_pantry
+FROM users
 WHERE email = $1 LIMIT 1
 `
 
@@ -115,7 +116,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, name, token_version, created_at, updated_at, avatar_url, has_custom_pantry FROM users
+SELECT id, email, password_hash, name, token_version, created_at, updated_at, avatar_url, has_custom_pantry
+FROM users
 WHERE id = $1 LIMIT 1
 `
 
@@ -137,7 +139,8 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 }
 
 const listUserExcludedIngredientIDs = `-- name: ListUserExcludedIngredientIDs :many
-SELECT ingredient_id FROM user_excluded_ingredients
+SELECT ingredient_id AS ingredient_id
+FROM user_excluded_ingredients
 WHERE user_id = $1
 ORDER BY ingredient_id ASC
 `
@@ -163,7 +166,8 @@ func (q *Queries) ListUserExcludedIngredientIDs(ctx context.Context, userID pgty
 }
 
 const listUserPantryIngredientIDs = `-- name: ListUserPantryIngredientIDs :many
-SELECT ingredient_id FROM user_pantry_ingredients
+SELECT ingredient_id AS ingredient_id
+FROM user_pantry_ingredients
 WHERE user_id = $1
 ORDER BY ingredient_id ASC
 `

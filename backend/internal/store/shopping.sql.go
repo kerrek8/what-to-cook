@@ -22,7 +22,16 @@ INSERT INTO shopping_list_items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6
 )
-RETURNING id, user_id, ingredient_id, custom_name, amount, unit, is_bought, created_at, updated_at
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    is_bought AS is_bought,
+    created_at AS created_at,
+    updated_at AS updated_at
 `
 
 type CreateShoppingItemParams struct {
@@ -85,15 +94,15 @@ func (q *Queries) DeleteShoppingItem(ctx context.Context, arg DeleteShoppingItem
 
 const getShoppingItemByIDAndUserID = `-- name: GetShoppingItemByIDAndUserID :one
 SELECT 
-    s.id,
-    s.user_id,
-    s.ingredient_id,
-    s.custom_name,
-    s.amount,
-    s.unit,
-    s.is_bought,
-    s.created_at,
-    s.updated_at,
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -144,7 +153,16 @@ func (q *Queries) GetShoppingItemByIDAndUserID(ctx context.Context, arg GetShopp
 }
 
 const getShoppingItemByIngredientAndUserID = `-- name: GetShoppingItemByIngredientAndUserID :one
-SELECT s.id, s.user_id, s.ingredient_id, s.custom_name, s.amount, s.unit, s.is_bought, s.created_at, s.updated_at
+SELECT
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at
 FROM shopping_list_items s
 WHERE s.user_id = $1 AND s.ingredient_id = $2 AND s.is_bought = FALSE
 LIMIT 1
@@ -174,15 +192,15 @@ func (q *Queries) GetShoppingItemByIngredientAndUserID(ctx context.Context, arg 
 
 const listShoppingItemsByUserID = `-- name: ListShoppingItemsByUserID :many
 SELECT 
-    s.id,
-    s.user_id,
-    s.ingredient_id,
-    s.custom_name,
-    s.amount,
-    s.unit,
-    s.is_bought,
-    s.created_at,
-    s.updated_at,
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at,
     ing.name AS ingredient_name,
     ing.category AS ingredient_category,
     ing.default_unit AS ingredient_default_unit
@@ -248,7 +266,16 @@ SET
     is_bought = $3,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2
-RETURNING id, user_id, ingredient_id, custom_name, amount, unit, is_bought, created_at, updated_at
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    is_bought AS is_bought,
+    created_at AS created_at,
+    updated_at AS updated_at
 `
 
 type SetShoppingItemBoughtStatusParams struct {
@@ -278,7 +305,12 @@ const transferBoughtItemsToInventory = `-- name: TransferBoughtItemsToInventory 
 WITH moved AS (
     DELETE FROM shopping_list_items s
     WHERE s.user_id = $1 AND s.is_bought = TRUE
-    RETURNING s.user_id, s.ingredient_id, s.custom_name, s.amount, s.unit
+    RETURNING
+        s.user_id,
+        s.ingredient_id,
+        s.custom_name,
+        s.amount,
+        s.unit
 )
 INSERT INTO inventory_items (
     user_id,
@@ -296,7 +328,18 @@ SELECT
     m.unit,
     TRUE
 FROM moved m
-RETURNING id, user_id, ingredient_id, custom_name, amount, unit, approximate_quantity, in_stock, expiration_date, created_at, updated_at
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    approximate_quantity AS approximate_quantity,
+    in_stock AS in_stock,
+    expiration_date AS expiration_date,
+    created_at AS created_at,
+    updated_at AS updated_at
 `
 
 func (q *Queries) TransferBoughtItemsToInventory(ctx context.Context, userID pgtype.UUID) ([]InventoryItem, error) {
@@ -341,7 +384,16 @@ SET
     is_bought = COALESCE($5, is_bought),
     updated_at = NOW()
 WHERE id = $6 AND user_id = $7
-RETURNING id, user_id, ingredient_id, custom_name, amount, unit, is_bought, created_at, updated_at
+RETURNING
+    id AS id,
+    user_id AS user_id,
+    ingredient_id AS ingredient_id,
+    custom_name AS custom_name,
+    amount AS amount,
+    unit AS unit,
+    is_bought AS is_bought,
+    created_at AS created_at,
+    updated_at AS updated_at
 `
 
 type UpdateShoppingItemParams struct {
