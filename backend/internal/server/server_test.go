@@ -205,7 +205,6 @@ func (m *e2eMockStore) GetRecipeSteps(ctx context.Context, recipeID int32) ([]st
 	}, nil
 }
 
-
 func (m *e2eMockStore) ListAllRecipesForMatch(ctx context.Context, arg store.ListAllRecipesForMatchParams) ([]store.Recipe, error) {
 	var res []store.Recipe
 	for _, r := range m.recipes {
@@ -408,7 +407,6 @@ func (m *e2eMockStore) GetRecipeStepsForRecipeIDs(ctx context.Context, recipeIDs
 	}
 	return rows, nil
 }
-
 
 func (m *e2eMockStore) ListUserFavoriteRecipeIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error) {
 	uidStr := uuid.UUID(userID.Bytes).String()
