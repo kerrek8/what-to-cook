@@ -264,21 +264,13 @@ async function onConfirmTransferItem(data: AddItemData) {
         <ShoppingCart class="w-8 h-8 stroke-[1.8px]" />
       </div>
       <h3 class="text-base font-bold text-slate-900 mb-1">Список покупок пуст</h3>
-      <p class="text-xs text-slate-500 max-w-xs mb-5">
+      <p class="text-xs text-slate-500 max-w-xs">
         Добавляйте продукты вручную или отправляйте недостающие ингредиенты из рецептов в один тап.
       </p>
-      <button
-        type="button"
-        class="py-2.5 px-5 rounded-2xl bg-emerald-950 text-white text-sm font-semibold flex items-center gap-2 hover:bg-emerald-900 active:scale-98 transition-all shadow-md shadow-emerald-950/15"
-        @click="showAddSheet = true"
-      >
-        <Plus class="w-4 h-4 stroke-[2.5px]" />
-        <span>Добавить товар</span>
-      </button>
     </div>
 
     <!-- Floating Action Button -->
-    <div class="fixed bottom-20 inset-x-0 app-frame-width flex justify-center pointer-events-none z-30 px-4">
+    <div class="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] inset-x-0 app-frame-width flex justify-center pointer-events-none z-30 px-4">
       <button
         type="button"
         class="pointer-events-auto py-3 px-6 rounded-full bg-emerald-950 text-white text-sm font-bold flex items-center gap-2 shadow-elevated hover:bg-emerald-900 active:scale-95 transition-all"

@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { createSSRApp } from 'vue'
+import { renderToString } from '@vue/server-renderer'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import ShoppingView from './ShoppingView.vue'
+import { useShoppingStore } from '@/stores/shopping'
 import fs from 'fs'
 import path from 'path'
 
@@ -20,5 +25,28 @@ describe('ShoppingView Transfer-to-Fridge Regression Checks', () => {
     expect(content).toContain(':initial-item="transferInitialData"')
     expect(content).toContain(':keep-open-on-submit="currentTransferIndex < transferQueue.length - 1"')
     expect(content).toContain('@add="onConfirmTransferItem"')
+  })
+})
+describe('ShoppingView empty state', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('offers one add-item action and keeps the floating action available', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined
+    })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const shopping = useShoppingStore()
+    shopping.items = []
+    const app = createSSRApp(ShoppingView)
+    app.use(pinia)
+
+    const html = await renderToString(app)
+
+    expect(html.match(/Добавить товар/g)).toHaveLength(1)
   })
 })
