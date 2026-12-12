@@ -315,13 +315,13 @@ onMounted(() => {
       <div class="grid grid-cols-2 gap-2 pt-1">
         <RouterLink
           to="/login"
-          class="py-2.5 px-3 rounded-xl bg-emerald-950 text-white text-xs font-bold text-center hover:bg-emerald-900 transition-all"
+          class="min-h-11 inline-flex items-center justify-center px-3 rounded-xl bg-emerald-950 text-white text-xs font-bold text-center hover:bg-emerald-900 transition-all"
         >
           Войти
         </RouterLink>
         <RouterLink
           to="/register"
-          class="py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-bold text-center hover:bg-emerald-100 transition-all"
+          class="min-h-11 inline-flex items-center justify-center px-3 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-bold text-center hover:bg-emerald-100 transition-all"
         >
           Регистрация
         </RouterLink>
@@ -351,13 +351,6 @@ onMounted(() => {
         >
           История
           <ChevronRight class="w-4 h-4" />
-        </RouterLink>
-        <RouterLink
-          v-else
-          to="/login"
-          class="min-h-11 shrink-0 inline-flex items-center text-sm font-semibold text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-        >
-          Войти
         </RouterLink>
       </div>
     </section>
