@@ -4,9 +4,6 @@ import { triggerHaptic } from '@/utils/haptics'
 
 withDefaults(
   defineProps<{
-    total: number
-    expiring: number
-    expired: number
     activeFilter?: string
   }>(),
   {
@@ -25,57 +22,38 @@ function onSelect(filter: string) {
 </script>
 
 <template>
-  <div class="bg-white border border-slate-200/80 rounded-2xl p-1.5 shadow-xs grid grid-cols-3 gap-1.5">
+  <div class="bg-white border border-slate-200/80 rounded-2xl p-1.5 shadow-xs grid grid-cols-[auto_auto_auto] gap-1">
     <button
       type="button"
-      class="flex min-h-11 items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      class="flex min-h-11 items-center justify-center gap-1 px-1 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none whitespace-nowrap"
       :aria-pressed="activeFilter === 'all'"
-      :class="
-        activeFilter === 'all'
-          ? 'bg-emerald-950 text-white shadow-xs'
-          : 'text-slate-600 hover:bg-slate-50'
-      "
+      :class="activeFilter === 'all' ? 'bg-emerald-950 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'"
       @click="onSelect('all')"
     >
-      <Package class="w-3.5 h-3.5 shrink-0" :class="activeFilter === 'all' ? 'text-emerald-300' : 'text-slate-400'" />
-      <span class="truncate">Всего</span>
-      <span class="font-bold">{{ total }}</span>
+      <Package class="w-3.5 h-3.5 shrink-0" aria-hidden="true" :class="activeFilter === 'all' ? 'text-emerald-300' : 'text-slate-400'" />
+      <span>Всего</span>
     </button>
 
     <button
       type="button"
-      class="flex min-h-11 items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      class="flex min-h-11 items-center justify-center gap-1 px-1 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none whitespace-nowrap"
       :aria-pressed="activeFilter === 'expiring'"
-      :class="
-        activeFilter === 'expiring'
-          ? 'bg-amber-500 text-white shadow-xs'
-          : expiring > 0
-            ? 'bg-amber-50/80 text-amber-800 hover:bg-amber-100/70'
-            : 'text-slate-500 hover:bg-slate-50'
-      "
+      :class="activeFilter === 'expiring' ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'"
       @click="onSelect('expiring')"
     >
-      <Clock class="w-3.5 h-3.5 shrink-0" :class="activeFilter === 'expiring' ? 'text-white' : expiring > 0 ? 'text-amber-600' : 'text-slate-400'" />
-      <span class="truncate">Истекают</span>
-      <span class="font-bold">{{ expiring }}</span>
+      <Clock class="w-3.5 h-3.5 shrink-0" aria-hidden="true" :class="activeFilter === 'expiring' ? 'text-white' : 'text-amber-600'" />
+      <span>Истекает</span>
     </button>
 
     <button
       type="button"
-      class="flex min-h-11 items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      class="flex min-h-11 items-center justify-center gap-1 px-1 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none whitespace-nowrap"
       :aria-pressed="activeFilter === 'expired'"
-      :class="
-        activeFilter === 'expired'
-          ? 'bg-rose-600 text-white shadow-xs'
-          : expired > 0
-            ? 'bg-rose-50/80 text-rose-700 hover:bg-rose-100/70'
-            : 'text-slate-500 hover:bg-slate-50'
-      "
+      :class="activeFilter === 'expired' ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'"
       @click="onSelect('expired')"
     >
-      <AlertTriangle class="w-3.5 h-3.5 shrink-0" :class="activeFilter === 'expired' ? 'text-white' : expired > 0 ? 'text-rose-500' : 'text-slate-400'" />
-      <span class="truncate">Просроч.</span>
-      <span class="font-bold">{{ expired }}</span>
+      <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" :class="activeFilter === 'expired' ? 'text-white' : 'text-rose-500'" />
+      <span>Просрочено</span>
     </button>
   </div>
 </template>
