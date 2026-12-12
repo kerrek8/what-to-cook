@@ -97,6 +97,8 @@ test_comparison.html
 # Local AI agent development files (excluded from remote repository)
 AGENTS.md
 docs/superpowers/
+/.codegraph/
+/WHATCOOK_PLAN.md
 
 
 # Local implementation worktrees
