@@ -100,7 +100,9 @@ bun run build       # Продакшен-сборка PWA
 ```text
 ├── backend/          # REST API на Go (Gin, SQLC, pgx, миграции, хранилище uploads)
 ├── frontend/         # Mobile-First PWA на Vue 3, Vite, Bun, Tailwind CSS
-├── docs/             # Архитектура (tech-stack.md) и Roadmap (roadmap.md)
+├── docs/             # Архитектура, навигационная карта и Roadmap
 ├── docker-compose.yml# Локальное развертывание в Docker
 └── .env.example      # Переменные окружения
 ```
+
+Подробная карта точек входа, слоев и связанных файлов: [`docs/project-map.md`](docs/project-map.md).
