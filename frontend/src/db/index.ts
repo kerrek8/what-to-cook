@@ -1,5 +1,5 @@
-import Dexie, { type EntityTable } from 'dexie'
-import type { CachedFavoriteRecipe, LocalInventoryItem, LocalShoppingItem } from './types'
+import Dexie, { type EntityTable, type Table } from 'dexie'
+import type { CachedFavoriteRecipe, LocalInventoryItem, LocalShoppingItem, PendingCookingEvent } from './types'
 import type { RecipeResponse } from '@/types/recipe'
 import type { InventoryItemResponse } from '@/types/inventory'
 import type { ShoppingItemResponse } from '@/types/shopping'
@@ -8,7 +8,7 @@ export class WhatCookDatabase extends Dexie {
   inventory!: EntityTable<LocalInventoryItem, 'id'>
   shoppingList!: EntityTable<LocalShoppingItem, 'id'>
   favoriteRecipes!: EntityTable<CachedFavoriteRecipe, 'id'>
-
+  pendingCookingEvents!: Table<PendingCookingEvent, [string, string]>
   constructor() {
     super('WhatCookDB')
     this.version(1).stores({
@@ -19,6 +19,12 @@ export class WhatCookDatabase extends Dexie {
       inventory: '++id, serverId, ingredientId, name, category, expirationDate, synced',
       shoppingList: '++id, serverId, ingredientId, name, category, isBought, synced',
       favoriteRecipes: 'id, updatedAt'
+    })
+    this.version(3).stores({
+      inventory: '++id, serverId, ingredientId, name, category, expirationDate, synced',
+      shoppingList: '++id, serverId, ingredientId, name, category, isBought, synced',
+      favoriteRecipes: 'id, updatedAt',
+      pendingCookingEvents: '[ownerId+clientId], ownerId'
     })
   }
 }
@@ -50,6 +56,25 @@ export async function removeCachedFavoriteRecipe(id: number): Promise<void> {
 
 export async function clearAllLocalData(): Promise<void> {
   await Promise.all(db.tables.map(table => table.clear()))
+}
+
+export async function enqueueCookingEvent(event: PendingCookingEvent): Promise<void> {
+  await db.pendingCookingEvents.put(event)
+}
+
+export async function getPendingCookingEvents(ownerId: string): Promise<PendingCookingEvent[]> {
+  return db.pendingCookingEvents.where('ownerId').equals(ownerId).toArray()
+}
+
+export async function removePendingCookingEvent(ownerId: string, clientId: string): Promise<void> {
+  await db.pendingCookingEvents.delete([ownerId, clientId])
+}
+
+export async function removeOwnerCookingData(ownerId: string): Promise<void> {
+  await db.transaction('rw', db.pendingCookingEvents, db.favoriteRecipes, async () => {
+    await db.pendingCookingEvents.where('ownerId').equals(ownerId).delete()
+    await db.favoriteRecipes.clear()
+  })
 }
 
 export async function getCachedFavoriteRecipe(id: number): Promise<RecipeResponse | undefined> {
