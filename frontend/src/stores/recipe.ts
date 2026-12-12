@@ -19,7 +19,7 @@ import {
 } from '@/api/recipe'
 import { useAuthStore } from './auth'
 import { useInventoryStore } from './inventory'
-import { getFreshnessInfo } from '@/utils/freshness'
+import { getExpiryFilter } from '@/utils/freshness'
 import { findPossibleIngredientCandidate, sameIngredientIdentity } from '@/utils/ingredientIdentity'
 import {
   cacheFavoriteRecipe,
@@ -78,13 +78,11 @@ export const useRecipeStore = defineStore('recipe', () => {
   const authStore = useAuthStore()
   const inventoryStore = useInventoryStore()
 
-  const expiringItems = computed(() => {
-    return inventoryStore.items.filter((item) => {
-      if (item.inStock === false) return false
-      const { status } = getFreshnessInfo(item.expirationDate)
-      return status === 'warning' || status === 'danger'
-    })
-  })
+  const expiringItems = computed(() =>
+    inventoryStore.items.filter((item) =>
+      item.inStock !== false && getExpiryFilter(item.expirationDate) === 'expiring'
+    )
+  )
 
   function getSavingIngredients(
     ingredients?: RecipeIngredientResponse[]

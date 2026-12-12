@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { getFreshnessInfo, formatQuantity } from './freshness'
+import { describe, it, expect, vi } from 'vitest'
+import { getFreshnessInfo, getExpiryFilter, formatQuantity } from './freshness'
 
 function toLocalDateStr(d: Date): string {
   const year = d.getFullYear()
@@ -61,4 +61,26 @@ describe('freshness utility', () => {
     expect(formatQuantity(null, null, 'much')).toBe('Много')
     expect(formatQuantity(null, null, null)).toBe('В наличии')
   })
+  it('classifies expiration dates into disjoint expiring and expired filters', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 12, 0, 15))
+
+    const dateAtOffset = (offset: number) => {
+      const date = new Date(2026, 11, 12)
+      date.setDate(date.getDate() + offset)
+      return toLocalDateStr(date)
+    }
+
+    try {
+      expect(getExpiryFilter(null)).toBeNull()
+      expect(getExpiryFilter(dateAtOffset(-1))).toBe('expired')
+      expect(getExpiryFilter(dateAtOffset(0))).toBe('expiring')
+      expect(getExpiryFilter(dateAtOffset(1))).toBe('expiring')
+      expect(getExpiryFilter(dateAtOffset(3))).toBe('expiring')
+      expect(getExpiryFilter(dateAtOffset(4))).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
 })

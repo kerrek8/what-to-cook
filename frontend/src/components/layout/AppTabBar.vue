@@ -15,7 +15,6 @@ const pendingShoppingCount = computed(() => {
   return n > 0 ? (n > 99 ? '99+' : n) : undefined
 })
 
-const hasExpiringProducts = computed(() => inventoryStore.expiringCount > 0)
 
 const tabs = [
   { name: 'Холодильник', path: '/fridge', icon: LayoutGrid, hasDot: true },
@@ -54,7 +53,7 @@ function handleTabClick(targetPath: string) {
           />
           <!-- Expiration Warning Dot -->
           <span
-            v-if="tab.hasDot && hasExpiringProducts"
+            v-if="tab.hasDot && inventoryStore.hasExpiringProducts"
             class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-white ring-1 ring-amber-400/50"
           />
           <!-- Shopping Badge -->

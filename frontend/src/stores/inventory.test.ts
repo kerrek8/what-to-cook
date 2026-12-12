@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { setActivePinia, createPinia } from 'pinia'
 import { useInventoryStore } from './inventory'
+import { syncServerInventory } from '@/db'
+import type { InventoryItemResponse } from '@/types/inventory'
 import { db } from '@/db'
 import * as inventoryApi from '@/api/inventory'
 
@@ -118,31 +120,68 @@ describe('useInventoryStore', () => {
     expect(store.items).toHaveLength(0)
   })
 
-  it('filters expired items correctly when activeCategory is expired', async () => {
-    const store = useInventoryStore()
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0]
-    const nextWeek = new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0]
+  it('keeps expired and expiring inventory disjoint for local and synced items', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 12, 0, 15))
 
-    await store.addItem({
-      name: 'Прокисшее молоко',
-      category: 'Молочные продукты',
-      amount: 1,
-      unit: 'л',
-      expirationDate: yesterday
-    })
+    const dateAtOffset = (offset: number) => {
+      const date = new Date(2026, 11, 12)
+      date.setDate(date.getDate() + offset)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    }
 
-    await store.addItem({
-      name: 'Свежий сыр',
-      category: 'Молочные продукты',
-      amount: 200,
-      unit: 'г',
-      expirationDate: nextWeek
-    })
+    try {
+      const store = useInventoryStore()
+      await store.addItem({
+        name: 'Локальный вчера',
+        category: 'Овощи',
+        expirationDate: dateAtOffset(-1)
+      })
+      expect(store.hasExpiringProducts).toBe(false)
 
-    expect(store.items).toHaveLength(2)
+      await store.addItem({
+        name: 'Локальный сегодня',
+        category: 'Овощи',
+        expirationDate: dateAtOffset(0)
+      })
+      await store.addItem({
+        name: 'Локальный плюс три',
+        category: 'Овощи',
+        expirationDate: dateAtOffset(3)
+      })
+      await store.addItem({ name: 'Локальный без даты', category: 'Овощи' })
 
-    store.activeCategory = 'expired'
-    expect(store.filteredItems).toHaveLength(1)
-    expect(store.filteredItems[0].name).toBe('Прокисшее молоко')
+      const serverItems: InventoryItemResponse[] = [
+        { id: 'server-today', name: 'Сервер сегодня', category: 'Овощи', in_stock: true, expiration_date: dateAtOffset(0), created_at: '2026-12-12T00:00:00Z', updated_at: '2026-12-12T00:00:00Z' },
+        { id: 'server-tomorrow', name: 'Сервер завтра', category: 'Овощи', in_stock: true, expiration_date: dateAtOffset(1), created_at: '2026-12-12T00:00:00Z', updated_at: '2026-12-12T00:00:00Z' },
+        { id: 'server-plus-four', name: 'Сервер плюс четыре', category: 'Овощи', in_stock: true, expiration_date: dateAtOffset(4), created_at: '2026-12-12T00:00:00Z', updated_at: '2026-12-12T00:00:00Z' }
+      ]
+      store.items = await syncServerInventory(serverItems)
+
+      store.activeCategory = 'expired'
+      expect(store.filteredItems.map((item) => item.name)).toEqual(['Локальный вчера'])
+
+      store.activeCategory = 'expiring'
+      expect(store.filteredItems.map((item) => item.name).sort()).toEqual([
+        'Локальный сегодня',
+        'Локальный плюс три',
+        'Сервер сегодня',
+        'Сервер завтра'
+      ].sort())
+      expect(store.hasExpiringProducts).toBe(true)
+
+      store.activeCategory = 'all'
+      expect(store.filteredItems.map((item) => item.name).sort()).toEqual([
+        'Локальный вчера',
+        'Локальный сегодня',
+        'Локальный плюс три',
+        'Локальный без даты',
+        'Сервер сегодня',
+        'Сервер завтра',
+        'Сервер плюс четыре'
+      ].sort())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -78,6 +78,12 @@ export function getFreshnessInfo(expirationDate?: string | null): FreshnessInfo 
     color: '#2D5A43'
   }
 }
+export function getExpiryFilter(expirationDate?: string | null): 'expiring' | 'expired' | null {
+  const { daysLeft, status } = getFreshnessInfo(expirationDate)
+  if (daysLeft !== null && daysLeft < 0) return 'expired'
+  if (daysLeft === 0 || status === 'warning') return 'expiring'
+  return null
+}
 
 export function formatQuantity(
   amount?: number | null,
