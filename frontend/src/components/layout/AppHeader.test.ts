@@ -17,6 +17,7 @@ describe('AppHeader recipe creation back button', () => {
     const html = await renderToString(app)
 
     expect(html).toContain('aria-label="Назад"')
+    expect(html).toMatch(/<button\b[^>]*class="[^"]*min-h-11 min-w-11[^"]*"/)
     expect(html).toContain('Новый рецепт')
   })
 })
