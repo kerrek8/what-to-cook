@@ -9,6 +9,7 @@ import { createPersonalRecipeApi, type PersonalRecipeInput } from '@/api/persona
 import type { Ingredient } from '@/types/api'
 import { sameIngredientIdentity } from '@/utils/ingredientIdentity'
 import { useRecipeStore } from '@/stores/recipe'
+import { useCookingTimerStore } from '@/stores/cookingTimer'
 import { useToastStore } from '@/stores/toast'
 
 interface IngredientRow {
@@ -22,6 +23,7 @@ interface IngredientRow {
 
 const router = useRouter()
 const recipeStore = useRecipeStore()
+const cookingTimer = useCookingTimerStore()
 const toast = useToastStore()
 const title = ref('')
 const description = ref('')
@@ -214,7 +216,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="mx-auto w-full max-w-2xl px-4 pb-10 pt-5 sm:px-6">
+  <main class="mx-auto w-full max-w-2xl px-4 pt-5 sm:px-6" :class="cookingTimer.isRunning ? 'pb-[calc(9rem+env(safe-area-inset-bottom,0px))]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'">
     <button type="button" class="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700" @click="router.back()">
       <ArrowLeft class="h-4 w-4" /> Назад
     </button>
