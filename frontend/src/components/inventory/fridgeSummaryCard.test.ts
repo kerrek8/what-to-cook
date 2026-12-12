@@ -1,20 +1,21 @@
-import { describe, it, expect } from 'vitest'
-import fs from 'fs'
-import path from 'path'
+import { createSSRApp } from 'vue'
+import { renderToString } from '@vue/server-renderer'
+import { describe, expect, it } from 'vitest'
+import FridgeSummaryCard from './FridgeSummaryCard.vue'
 
-describe('FridgeSummaryCard Compact Light Layout', () => {
-  const filePath = path.resolve(__dirname, 'FridgeSummaryCard.vue')
-  const content = fs.readFileSync(filePath, 'utf-8')
+describe('FridgeSummaryCard', () => {
+  it('renders complete filter names without counts and selects only the active filter', async () => {
+    const app = createSSRApp(FridgeSummaryCard, { activeFilter: 'expiring' })
+    const html = await renderToString(app)
+    const buttons = [...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)]
+    const labels = buttons.map(([, content]) =>
+      content.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]*>/g, '').trim()
+    )
+    const selectedButton = buttons.find(([button]) => button.includes('aria-pressed="true"'))
 
-  it('uses compact light 3-column strip instead of heavy dark emerald hero banner', () => {
-    expect(content).toContain('bg-white')
-    expect(content).toContain('grid-cols-3')
-    expect(content).not.toContain('bg-gradient-to-br from-emerald-950')
-  })
-
-  it('supports filtering by all, expiring, and expired', () => {
-    expect(content).toContain("onSelect('all')")
-    expect(content).toContain("onSelect('expiring')")
-    expect(content).toContain("onSelect('expired')")
+    expect(labels).toEqual(['Всего', 'Истекает', 'Просрочено'])
+    expect(buttons.filter(([button]) => button.includes('aria-pressed="true"'))).toHaveLength(1)
+    expect(selectedButton?.[1]).toContain('Истекает')
+    expect(html.match(/aria-hidden="true"/g)).toHaveLength(3)
   })
 })
