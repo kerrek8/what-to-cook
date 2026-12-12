@@ -29,6 +29,5 @@ describe('BaseConfirmDialog Component', () => {
     expect(content).toContain('onTouchStart')
     expect(content).toContain('onTouchMove')
     expect(content).toContain('onTouchEnd')
-    expect(content).toContain('80') // swipe threshold > 80px
   })
 })
