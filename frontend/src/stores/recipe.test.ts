@@ -160,11 +160,16 @@ describe('useRecipeStore', () => {
     expect(recipeApi.removeFavoriteApi).toHaveBeenCalledWith(1)
   })
 
-  it('identifies recipes that save expiring products from inventory', async () => {
+  it('identifies only non-expired ingredients that save products from inventory', async () => {
     const store = useRecipeStore()
     const inventoryStore = useInventoryStore()
 
-    const today = new Date().toISOString().split('T')[0]
+    const toLocalDateStr = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const todayDate = new Date()
+    const yesterdayDate = new Date()
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1)
+
     inventoryStore.items = [
       {
         id: 1,
@@ -175,7 +180,20 @@ describe('useRecipeStore', () => {
         amount: 2,
         unit: 'шт',
         approximateQuantity: null,
-        expirationDate: today,
+        expirationDate: toLocalDateStr(todayDate),
+        synced: 1,
+        updatedAt: '2026-11-01'
+      },
+      {
+        id: 2,
+        serverId: null,
+        ingredientId: 10,
+        name: 'Вчерашние томаты',
+        category: 'Овощи',
+        amount: 2,
+        unit: 'шт',
+        approximateQuantity: null,
+        expirationDate: toLocalDateStr(yesterdayDate),
         synced: 1,
         updatedAt: '2026-11-01'
       }
@@ -184,6 +202,7 @@ describe('useRecipeStore', () => {
     const saving = store.getSavingIngredients(mockRecipe.ingredients)
     expect(saving).toHaveLength(1)
     expect(saving[0].name).toBe('Томаты')
+    expect(saving.map((item) => item.name)).not.toContain('Вчерашние томаты')
 
     expect(store.getSavingIngredients([
       {

@@ -15,7 +15,7 @@ import {
   deleteInventoryApi
 } from '@/api/inventory'
 import { useAuthStore } from './auth'
-import { getFreshnessInfo } from '@/utils/freshness'
+import { getExpiryFilter } from '@/utils/freshness'
 import { getProductCategory, productCategoryCatalog } from '@/utils/productCategories'
 
 
@@ -48,12 +48,9 @@ export const useInventoryStore = defineStore('inventory', () => {
       .map((category) => category.label)
   })
 
-  const expiringCount = computed(() => {
-    return items.value.filter((item) => {
-      const info = getFreshnessInfo(item.expirationDate)
-      return info.status === 'warning' || info.status === 'danger'
-    }).length
-  })
+  const hasExpiringProducts = computed(() =>
+    items.value.some((item) => getExpiryFilter(item.expirationDate) === 'expiring')
+  )
 
   const filteredItems = computed(() => {
     let result = items.value
@@ -69,16 +66,8 @@ export const useInventoryStore = defineStore('inventory', () => {
       )
     }
 
-    if (activeCategory.value === 'expired') {
-      result = result.filter((item) => {
-        const info = getFreshnessInfo(item.expirationDate)
-        return info.status === 'danger'
-      })
-    } else if (activeCategory.value === 'expiring') {
-      result = result.filter((item) => {
-        const info = getFreshnessInfo(item.expirationDate)
-        return info.status === 'warning' || info.status === 'danger'
-      })
+    if (activeCategory.value === 'expired' || activeCategory.value === 'expiring') {
+      result = result.filter((item) => getExpiryFilter(item.expirationDate) === activeCategory.value)
     } else if (activeCategory.value !== 'all') {
       const activeCategoryKey = getProductCategory(activeCategory.value).key
       result = result.filter((item) => getProductCategory(item.category).key === activeCategoryKey)
@@ -235,7 +224,7 @@ export const useInventoryStore = defineStore('inventory', () => {
     searchQuery,
     sortBy,
     categories,
-    expiringCount,
+    hasExpiringProducts,
     filteredItems,
     loadInventory,
     syncWithServer,
