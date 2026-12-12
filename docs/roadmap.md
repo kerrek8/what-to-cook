@@ -2,7 +2,7 @@
 
 В документе зафиксированы этапы разработки серверной (`backend/`) и клиентской (`frontend/`) частей приложения в строгом соответствии со скоупом MVP.
 
-> **Текущее состояние (v0.10.1).** Frontend использует Bun, Tailwind CSS v3 и Lucide Icons; Vant UI и pnpm относятся только к историческим этапам ниже. Текущий каталог рецептов поставляется миграцией `backend/migrations/000003_seed_recipes.up.sql` (50 рецептов), а фоновый `RecipeWorker` получает дополнительные записи из `chipslays/russian-recipes-parser` и нормализует их через Sber GigaChat. Описания TheMealDB, Groq и миграций с номером 000005 ниже сохранены как история разработки.
+> **Текущее состояние (v0.10.2).** Frontend использует Bun, Tailwind CSS v3 и Lucide Icons; Vant UI и pnpm относятся только к историческим этапам ниже. Текущий каталог рецептов поставляется миграцией `backend/migrations/000003_seed_recipes.up.sql` (50 рецептов), а фоновый `RecipeWorker` получает дополнительные записи из `chipslays/russian-recipes-parser` и нормализует их через Sber GigaChat. Описания TheMealDB, Groq и миграций с номером 000005 ниже сохранены как история разработки.
 
 
 ---
