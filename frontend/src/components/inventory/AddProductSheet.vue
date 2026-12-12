@@ -242,6 +242,7 @@ watch(
   <BaseBottomSheet
     :show="visible"
     :title="title || (editItem ? 'Редактировать продукт' : 'Добавить в холодильник')"
+    :swipe-from-content="true"
     @update:show="visible = $event"
   >
     <div class="flex flex-col gap-4">

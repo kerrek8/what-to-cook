@@ -9,10 +9,12 @@ const props = withDefaults(
     show: boolean
     title?: string
     showClose?: boolean
+    swipeFromContent?: boolean
   }>(),
   {
     title: '',
-    showClose: true
+    showClose: true,
+    swipeFromContent: false
   }
 )
 
@@ -22,33 +24,97 @@ const emit = defineEmits<{
 }>()
 
 let hasPushedHistory = false
+const dialogRef = ref<HTMLDivElement | null>(null)
+const dragHandleRef = ref<HTMLDivElement | null>(null)
+const scrollContentRef = ref<HTMLDivElement | null>(null)
 const dragOffsetY = ref(0)
 const isDragging = ref(false)
+let touchStartX = 0
 let touchStartY = 0
+let touchActive = false
+let gestureIgnored = false
+let startedInContent = false
+let suppressNextClick = false
+
+function resetGesture() {
+  touchActive = false
+  gestureIgnored = false
+  startedInContent = false
+  isDragging.value = false
+  dragOffsetY.value = 0
+}
 
 function onTouchStart(e: TouchEvent) {
-  if (e.touches.length !== 1) return
+  if (e.touches.length !== 1) {
+    resetGesture()
+    return
+  }
+
+  const target = e.target instanceof Element ? e.target : null
+  const fromHandle = !!target && !!dragHandleRef.value?.contains(target)
+  if (!fromHandle && !props.swipeFromContent) return
+  if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"]')) return
+
+  startedInContent = !!target && !!scrollContentRef.value?.contains(target)
+  if (startedInContent && (scrollContentRef.value?.scrollTop ?? 0) > 0) {
+    gestureIgnored = true
+    return
+  }
+
+  touchStartX = e.touches[0].clientX
   touchStartY = e.touches[0].clientY
-  isDragging.value = true
+  touchActive = true
+  gestureIgnored = false
   dragOffsetY.value = 0
 }
 
 function onTouchMove(e: TouchEvent) {
-  if (!isDragging.value || e.touches.length !== 1) return
-  const currentY = e.touches[0].clientY
-  const delta = currentY - touchStartY
-  if (delta > 0) {
-    dragOffsetY.value = delta
+  if (!touchActive) return
+  if (e.touches.length !== 1) {
+    resetGesture()
+    return
   }
+  if (gestureIgnored) return
+
+  const deltaX = e.touches[0].clientX - touchStartX
+  const deltaY = e.touches[0].clientY - touchStartY
+  if (!isDragging.value) {
+    if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) <= 8) return
+    if (deltaY <= Math.abs(deltaX) || (startedInContent && (scrollContentRef.value?.scrollTop ?? 0) > 0)) {
+      gestureIgnored = true
+      return
+    }
+    isDragging.value = true
+  }
+
+  if (e.cancelable) e.preventDefault()
+  dragOffsetY.value = Math.max(0, deltaY)
 }
 
 function onTouchEnd() {
-  if (!isDragging.value) return
-  isDragging.value = false
-  if (shouldDismissBottomSheet(dragOffsetY.value)) {
-    close()
+  if (!touchActive) return
+  const dragged = isDragging.value
+  if (dragged) {
+    suppressNextClick = true
+    window.setTimeout(() => { suppressNextClick = false }, 0)
   }
-  dragOffsetY.value = 0
+  if (dragged && shouldDismissBottomSheet(dragOffsetY.value)) close()
+  resetGesture()
+}
+
+function onTouchCancel() {
+  resetGesture()
+}
+
+function onHandleClick() {
+  close()
+}
+
+function onDialogClickCapture(e: MouseEvent) {
+  if (!suppressNextClick) return
+  suppressNextClick = false
+  e.preventDefault()
+  e.stopPropagation()
 }
 
 function close() {
@@ -66,6 +132,7 @@ function onPopState() {
 watch(
   () => props.show,
   (val) => {
+    if (!val) resetGesture()
     if (typeof window === 'undefined') return
 
     if (val) {
@@ -143,15 +210,19 @@ onUnmounted(() => {
         v-if="show"
         class="fixed inset-x-0 bottom-0 z-50 app-frame-width bg-white rounded-t-3xl shadow-elevated overflow-hidden max-h-[90vh] flex flex-col safe-area-bottom will-change-transform"
         :style="dragOffsetY > 0 ? { transform: `translateY(${dragOffsetY}px)`, transition: isDragging ? 'none' : 'transform 0.2s ease-out' } : undefined"
+        ref="dialogRef"
+        @touchstart="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchCancel"
+        @click.capture="onDialogClickCapture"
         role="dialog"
         aria-modal="true"
       >
         <!-- Drag Handle with swipe-to-dismiss gesture -->
-        <div
+        <div ref="dragHandleRef"
           class="pt-3 pb-2 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none"
-          @touchstart="onTouchStart"
-          @touchmove="onTouchMove"
-          @touchend="onTouchEnd"
+          @click="onHandleClick"
         >
           <div class="w-10 h-1.5 rounded-full bg-slate-300" />
         </div>
@@ -173,7 +244,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Content -->
-        <div class="px-4 py-4 overflow-y-auto flex-1">
+        <div ref="scrollContentRef" class="px-4 py-4 overflow-y-auto flex-1">
           <slot />
         </div>
 
