@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { scrollToTop } from '@/utils/scroll'
+import { getBackNavigationTarget } from '@/utils/backNavigation'
 import { ArrowLeft } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -9,18 +10,17 @@ const router = useRouter()
 
 const title = computed(() => (route.meta.title as string) || 'WhatCook')
 const showBack = computed(
-  () => route.path === '/login' || route.path === '/register' || route.name === 'recipe-detail'
+  () => route.path === '/login' || route.path === '/register' || route.name === 'recipe-detail' || route.name === 'recipe-create'
 )
-
 function onClickLeft() {
-  if (showBack.value) {
-    if (window.history.length > 1) {
-      router.back()
-    } else if (route.name === 'recipe-detail') {
-      router.push('/recipes')
-    } else {
-      router.push('/profile')
-    }
+  if (!showBack.value) return
+
+  const previousPath = router.options.history.state.back
+  const target = getBackNavigationTarget(route.name, typeof previousPath === 'string' ? previousPath : null)
+  if (target.type === 'back') {
+    router.back()
+  } else {
+    router.push(target.path)
   }
 }
 
