@@ -220,17 +220,18 @@ const recipeTabs: Array<{ id: 'match' | 'all' | 'favorites' | 'mine'; label: str
         </button>
       </div>
 
-      <div role="tablist" aria-label="Разделы рецептов" class="grid grid-cols-4 gap-1 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/60 text-[11px] font-semibold">
+      <div role="tablist" aria-label="Разделы рецептов" class="grid grid-cols-[1fr_1fr_1.25fr_.75fr] gap-1 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/60 text-[11px] font-semibold">
         <button
           role="tab"
           v-for="tab in recipeTabs"
           :key="tab.id"
           type="button"
-          class="min-h-11 min-w-0 rounded-xl px-1 text-center transition-all"
+          class="min-h-11 min-w-0 rounded-xl px-1 text-center transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-800"
           :aria-selected="recipeStore.activeTab === tab.id"
+          :class="recipeStore.activeTab === tab.id ? 'bg-white text-emerald-950 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
           @click="recipeStore.activeTab = tab.id"
         >
-          <span class="truncate">{{ tab.label }}</span>
+          <span class="whitespace-nowrap">{{ tab.label }}</span>
         </button>
       </div>
 
