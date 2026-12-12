@@ -28,7 +28,8 @@ function onSelect(filter: string) {
   <div class="bg-white border border-slate-200/80 rounded-2xl p-1.5 shadow-xs grid grid-cols-3 gap-1.5">
     <button
       type="button"
-      class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      class="flex min-h-11 items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      :aria-pressed="activeFilter === 'all'"
       :class="
         activeFilter === 'all'
           ? 'bg-emerald-950 text-white shadow-xs'
@@ -43,7 +44,8 @@ function onSelect(filter: string) {
 
     <button
       type="button"
-      class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      class="flex min-h-11 items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      :aria-pressed="activeFilter === 'expiring'"
       :class="
         activeFilter === 'expiring'
           ? 'bg-amber-500 text-white shadow-xs'
@@ -60,7 +62,8 @@ function onSelect(filter: string) {
 
     <button
       type="button"
-      class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      class="flex min-h-11 items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all active:scale-95 select-none"
+      :aria-pressed="activeFilter === 'expired'"
       :class="
         activeFilter === 'expired'
           ? 'bg-rose-600 text-white shadow-xs'

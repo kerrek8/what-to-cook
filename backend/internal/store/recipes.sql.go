@@ -11,6 +11,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addCustomRecipeIngredient = `-- name: AddCustomRecipeIngredient :exec
+INSERT INTO recipe_ingredients (
+    recipe_id, ingredient_id, custom_name, amount,
+    unit, display_text, criticality
+) VALUES ($1, NULL, $2, $3, $4, $5, $6)
+`
+
+type AddCustomRecipeIngredientParams struct {
+	RecipeID    int32          `json:"recipe_id"`
+	CustomName  pgtype.Text    `json:"custom_name"`
+	Amount      pgtype.Numeric `json:"amount"`
+	Unit        pgtype.Text    `json:"unit"`
+	DisplayText pgtype.Text    `json:"display_text"`
+	Criticality string         `json:"criticality"`
+}
+
+func (q *Queries) AddCustomRecipeIngredient(ctx context.Context, arg AddCustomRecipeIngredientParams) error {
+	_, err := q.db.Exec(ctx, addCustomRecipeIngredient,
+		arg.RecipeID,
+		arg.CustomName,
+		arg.Amount,
+		arg.Unit,
+		arg.DisplayText,
+		arg.Criticality,
+	)
+	return err
+}
+
 const addRecipeFavorite = `-- name: AddRecipeFavorite :exec
 INSERT INTO recipe_favorites (user_id, recipe_id)
 VALUES ($1, $2) ON CONFLICT DO NOTHING
@@ -42,14 +70,24 @@ RETURNING id AS id, recipe_id AS recipe_id,
 
 type AddRecipeIngredientParams struct {
 	RecipeID     int32          `json:"recipe_id"`
-	IngredientID int32          `json:"ingredient_id"`
+	IngredientID pgtype.Int4    `json:"ingredient_id"`
 	Amount       pgtype.Numeric `json:"amount"`
 	Unit         pgtype.Text    `json:"unit"`
 	DisplayText  pgtype.Text    `json:"display_text"`
 	Criticality  string         `json:"criticality"`
 }
 
-func (q *Queries) AddRecipeIngredient(ctx context.Context, arg AddRecipeIngredientParams) (RecipeIngredient, error) {
+type AddRecipeIngredientRow struct {
+	ID           int32          `json:"id"`
+	RecipeID     int32          `json:"recipe_id"`
+	IngredientID pgtype.Int4    `json:"ingredient_id"`
+	Amount       pgtype.Numeric `json:"amount"`
+	Unit         pgtype.Text    `json:"unit"`
+	DisplayText  pgtype.Text    `json:"display_text"`
+	Criticality  string         `json:"criticality"`
+}
+
+func (q *Queries) AddRecipeIngredient(ctx context.Context, arg AddRecipeIngredientParams) (AddRecipeIngredientRow, error) {
 	row := q.db.QueryRow(ctx, addRecipeIngredient,
 		arg.RecipeID,
 		arg.IngredientID,
@@ -58,7 +96,7 @@ func (q *Queries) AddRecipeIngredient(ctx context.Context, arg AddRecipeIngredie
 		arg.DisplayText,
 		arg.Criticality,
 	)
-	var i RecipeIngredient
+	var i AddRecipeIngredientRow
 	err := row.Scan(
 		&i.ID,
 		&i.RecipeID,
@@ -89,39 +127,78 @@ func (q *Queries) AddRecipeStep(ctx context.Context, arg AddRecipeStepParams) er
 	return err
 }
 
+const countMyRecipes = `-- name: CountMyRecipes :one
+SELECT COUNT(*) FROM recipes r
+WHERE r.owner_id = $1::uuid
+  AND (
+      $2::text IS NULL OR $2::text = ''
+      OR EXISTS (
+          SELECT 1 FROM search_recipe_ids($2::text) found
+          WHERE found.recipe_id = r.id
+      )
+  )
+  AND ($3::text IS NULL OR $3::text = '' OR r.difficulty = $3)
+  AND ($4::int IS NULL OR $4::int = 0 OR r.cooking_time_minutes <= $4)
+  AND ($5::int IS NULL OR $5::int = 0 OR r.cooking_time_minutes >= $5)
+`
+
+type CountMyRecipesParams struct {
+	OwnerID    pgtype.UUID `json:"owner_id"`
+	Query      pgtype.Text `json:"query"`
+	Difficulty pgtype.Text `json:"difficulty"`
+	MaxTime    pgtype.Int4 `json:"max_time"`
+	MinTime    pgtype.Int4 `json:"min_time"`
+}
+
+func (q *Queries) CountMyRecipes(ctx context.Context, arg CountMyRecipesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMyRecipes,
+		arg.OwnerID,
+		arg.Query,
+		arg.Difficulty,
+		arg.MaxTime,
+		arg.MinTime,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRecipes = `-- name: CountRecipes :one
 SELECT COUNT(*) FROM recipes r
-WHERE 
-    (
-        $1::text IS NULL OR $1::text = ''
-        OR r.search_vector @@ plainto_tsquery('russian', $1)
-        OR r.title ILIKE '%' || $1 || '%'
-        OR EXISTS (
-            SELECT 1 FROM recipe_ingredients ri
-            JOIN ingredients ing ON ing.id = ri.ingredient_id
-            WHERE ri.recipe_id = r.id
-              AND ing.name ILIKE '%' || $1 || '%'
-        )
-    )
-    AND ($2::text IS NULL OR $2::text = '' OR r.difficulty = $2)
-    AND ($3::int IS NULL OR $3::int = 0 OR r.cooking_time_minutes <= $3)
+WHERE r.owner_id IS NULL
+  AND (
+      $1::text IS NULL OR $1::text = ''
+      OR EXISTS (
+          SELECT 1 FROM search_recipe_ids($1::text) found
+          WHERE found.recipe_id = r.id
+      )
+  )
+  AND ($2::text IS NULL OR $2::text = '' OR r.difficulty = $2)
+  AND ($3::int IS NULL OR $3::int = 0 OR r.cooking_time_minutes <= $3)
+  AND ($4::int IS NULL OR $4::int = 0 OR r.cooking_time_minutes >= $4)
 `
 
 type CountRecipesParams struct {
 	Query      pgtype.Text `json:"query"`
 	Difficulty pgtype.Text `json:"difficulty"`
 	MaxTime    pgtype.Int4 `json:"max_time"`
+	MinTime    pgtype.Int4 `json:"min_time"`
 }
 
 func (q *Queries) CountRecipes(ctx context.Context, arg CountRecipesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countRecipes, arg.Query, arg.Difficulty, arg.MaxTime)
+	row := q.db.QueryRow(ctx, countRecipes,
+		arg.Query,
+		arg.Difficulty,
+		arg.MaxTime,
+		arg.MinTime,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
 const countTotalRecipes = `-- name: CountTotalRecipes :one
-SELECT COUNT(*) FROM recipes
+SELECT COUNT(*) FROM recipes WHERE owner_id IS NULL
 `
 
 func (q *Queries) CountTotalRecipes(ctx context.Context) (int64, error) {
@@ -131,13 +208,59 @@ func (q *Queries) CountTotalRecipes(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const createPersonalRecipe = `-- name: CreatePersonalRecipe :one
+INSERT INTO recipes (
+    title, description, cooking_time_minutes, difficulty, image_url, owner_id
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id AS id, title AS title, description AS description,
+          cooking_time_minutes AS cooking_time_minutes, difficulty AS difficulty,
+          image_url AS image_url, created_at AS created_at,
+          updated_at AS updated_at, search_vector AS search_vector,
+          owner_id AS owner_id
+`
+
+type CreatePersonalRecipeParams struct {
+	Title              string      `json:"title"`
+	Description        pgtype.Text `json:"description"`
+	CookingTimeMinutes int32       `json:"cooking_time_minutes"`
+	Difficulty         string      `json:"difficulty"`
+	ImageUrl           pgtype.Text `json:"image_url"`
+	OwnerID            pgtype.UUID `json:"owner_id"`
+}
+
+func (q *Queries) CreatePersonalRecipe(ctx context.Context, arg CreatePersonalRecipeParams) (Recipe, error) {
+	row := q.db.QueryRow(ctx, createPersonalRecipe,
+		arg.Title,
+		arg.Description,
+		arg.CookingTimeMinutes,
+		arg.Difficulty,
+		arg.ImageUrl,
+		arg.OwnerID,
+	)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.CookingTimeMinutes,
+		&i.Difficulty,
+		&i.ImageUrl,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.SearchVector,
+		&i.OwnerID,
+	)
+	return i, err
+}
+
 const createRecipe = `-- name: CreateRecipe :one
 INSERT INTO recipes (title, description, cooking_time_minutes, difficulty, image_url)
 VALUES ($1, $2, $3, $4, $5)
 RETURNING id AS id, title AS title, description AS description,
           cooking_time_minutes AS cooking_time_minutes, difficulty AS difficulty,
           image_url AS image_url, created_at AS created_at,
-          updated_at AS updated_at, search_vector AS search_vector
+          updated_at AS updated_at, search_vector AS search_vector,
+          owner_id AS owner_id
 `
 
 type CreateRecipeParams struct {
@@ -167,6 +290,7 @@ func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (Rec
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SearchVector,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -189,100 +313,53 @@ func (q *Queries) DeleteRecipeSteps(ctx context.Context, recipeID int32) error {
 	return err
 }
 
-const getAllRecipeIngredientsWithDetails = `-- name: GetAllRecipeIngredientsWithDetails :many
-SELECT ri.id AS id, ri.recipe_id AS recipe_id,
-       ri.ingredient_id AS ingredient_id, ri.amount AS amount,
-       ri.unit AS unit, ri.display_text AS display_text,
-       ri.criticality AS criticality, ing.name AS ingredient_name,
-       ing.category AS ingredient_category, ing.default_unit AS ingredient_default_unit,
-       ing.is_pantry_essential AS is_pantry_essential
-FROM recipe_ingredients ri
-JOIN ingredients ing ON ing.id = ri.ingredient_id
+const getIngredientByKey = `-- name: GetIngredientByKey :one
+SELECT id, name, category, default_unit, is_pantry_essential, created_at FROM ingredients
+WHERE ingredient_name_key(name) = $1
+ORDER BY name ASC, id ASC
+LIMIT 1
 `
 
-type GetAllRecipeIngredientsWithDetailsRow struct {
-	ID                    int32          `json:"id"`
-	RecipeID              int32          `json:"recipe_id"`
-	IngredientID          int32          `json:"ingredient_id"`
-	Amount                pgtype.Numeric `json:"amount"`
-	Unit                  pgtype.Text    `json:"unit"`
-	DisplayText           pgtype.Text    `json:"display_text"`
-	Criticality           string         `json:"criticality"`
-	IngredientName        string         `json:"ingredient_name"`
-	IngredientCategory    string         `json:"ingredient_category"`
-	IngredientDefaultUnit string         `json:"ingredient_default_unit"`
-	IsPantryEssential     bool           `json:"is_pantry_essential"`
+func (q *Queries) GetIngredientByKey(ctx context.Context, name string) (Ingredient, error) {
+	row := q.db.QueryRow(ctx, getIngredientByKey, name)
+	var i Ingredient
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Category,
+		&i.DefaultUnit,
+		&i.IsPantryEssential,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
-func (q *Queries) GetAllRecipeIngredientsWithDetails(ctx context.Context) ([]GetAllRecipeIngredientsWithDetailsRow, error) {
-	rows, err := q.db.Query(ctx, getAllRecipeIngredientsWithDetails)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetAllRecipeIngredientsWithDetailsRow{}
-	for rows.Next() {
-		var i GetAllRecipeIngredientsWithDetailsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.RecipeID,
-			&i.IngredientID,
-			&i.Amount,
-			&i.Unit,
-			&i.DisplayText,
-			&i.Criticality,
-			&i.IngredientName,
-			&i.IngredientCategory,
-			&i.IngredientDefaultUnit,
-			&i.IsPantryEssential,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getAllRecipeSteps = `-- name: GetAllRecipeSteps :many
-SELECT recipe_id AS recipe_id, step_number AS step_number, instruction AS instruction
-FROM recipe_steps
-ORDER BY recipe_id ASC, step_number ASC
+const getPersonalRecipePhoto = `-- name: GetPersonalRecipePhoto :one
+SELECT photo.jpeg
+FROM personal_recipe_photos photo
+JOIN recipes recipe ON recipe.id = photo.recipe_id
+WHERE recipe.id = $1::int
+  AND recipe.owner_id = $2::uuid
 `
 
-type GetAllRecipeStepsRow struct {
-	RecipeID    int32  `json:"recipe_id"`
-	StepNumber  int32  `json:"step_number"`
-	Instruction string `json:"instruction"`
+type GetPersonalRecipePhotoParams struct {
+	RecipeID int32       `json:"recipe_id"`
+	OwnerID  pgtype.UUID `json:"owner_id"`
 }
 
-func (q *Queries) GetAllRecipeSteps(ctx context.Context) ([]GetAllRecipeStepsRow, error) {
-	rows, err := q.db.Query(ctx, getAllRecipeSteps)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetAllRecipeStepsRow{}
-	for rows.Next() {
-		var i GetAllRecipeStepsRow
-		if err := rows.Scan(&i.RecipeID, &i.StepNumber, &i.Instruction); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) GetPersonalRecipePhoto(ctx context.Context, arg GetPersonalRecipePhotoParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getPersonalRecipePhoto, arg.RecipeID, arg.OwnerID)
+	var jpeg []byte
+	err := row.Scan(&jpeg)
+	return jpeg, err
 }
 
 const getRecipeByID = `-- name: GetRecipeByID :one
 SELECT id AS id, title AS title, description AS description,
        cooking_time_minutes AS cooking_time_minutes, difficulty AS difficulty,
        image_url AS image_url, created_at AS created_at,
-       updated_at AS updated_at, search_vector AS search_vector
+       updated_at AS updated_at, search_vector AS search_vector,
+       owner_id AS owner_id
 FROM recipes WHERE id = $1 LIMIT 1
 `
 
@@ -299,6 +376,7 @@ func (q *Queries) GetRecipeByID(ctx context.Context, id int32) (Recipe, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SearchVector,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -307,8 +385,9 @@ const getRecipeByTitle = `-- name: GetRecipeByTitle :one
 SELECT id AS id, title AS title, description AS description,
        cooking_time_minutes AS cooking_time_minutes, difficulty AS difficulty,
        image_url AS image_url, created_at AS created_at,
-       updated_at AS updated_at, search_vector AS search_vector
-FROM recipes WHERE LOWER(title) = LOWER($1) LIMIT 1
+       updated_at AS updated_at, search_vector AS search_vector,
+       owner_id AS owner_id
+FROM recipes WHERE LOWER(title) = LOWER($1) AND owner_id IS NULL LIMIT 1
 `
 
 func (q *Queries) GetRecipeByTitle(ctx context.Context, lower string) (Recipe, error) {
@@ -324,23 +403,26 @@ func (q *Queries) GetRecipeByTitle(ctx context.Context, lower string) (Recipe, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SearchVector,
+		&i.OwnerID,
 	)
 	return i, err
 }
 
 const getRecipeIngredients = `-- name: GetRecipeIngredients :many
 SELECT ri.id AS id, ri.recipe_id AS recipe_id,
-       ri.ingredient_id AS ingredient_id, ri.amount AS amount,
+       COALESCE(ri.ingredient_id, 0)::int AS ingredient_id, ri.amount AS amount,
        ri.unit AS unit, ri.display_text AS display_text,
-       ri.criticality AS criticality, ing.name AS ingredient_name,
-       ing.category AS ingredient_category, ing.default_unit AS ingredient_default_unit,
-       ing.is_pantry_essential AS is_pantry_essential
+       ri.criticality AS criticality, COALESCE(ri.custom_name, ing.name) AS ingredient_name,
+       ingredient_name_key(COALESCE(ri.custom_name, ing.name)) AS ingredient_key,
+       COALESCE(ing.category, 'Другое') AS ingredient_category,
+       COALESCE(ing.default_unit, '') AS ingredient_default_unit,
+       COALESCE(ing.is_pantry_essential, false) AS is_pantry_essential
 FROM recipe_ingredients ri
-JOIN ingredients ing ON ing.id = ri.ingredient_id
+LEFT JOIN ingredients ing ON ing.id = ri.ingredient_id
 WHERE ri.recipe_id = $1
 ORDER BY CASE ri.criticality
         WHEN 'основной' THEN 1 WHEN 'важный' THEN 2 WHEN 'опциональный' THEN 3 ELSE 4
-    END, ing.name ASC
+    END, COALESCE(ri.custom_name, ing.name) ASC
 `
 
 type GetRecipeIngredientsRow struct {
@@ -352,6 +434,7 @@ type GetRecipeIngredientsRow struct {
 	DisplayText           pgtype.Text    `json:"display_text"`
 	Criticality           string         `json:"criticality"`
 	IngredientName        string         `json:"ingredient_name"`
+	IngredientKey         string         `json:"ingredient_key"`
 	IngredientCategory    string         `json:"ingredient_category"`
 	IngredientDefaultUnit string         `json:"ingredient_default_unit"`
 	IsPantryEssential     bool           `json:"is_pantry_essential"`
@@ -375,6 +458,72 @@ func (q *Queries) GetRecipeIngredients(ctx context.Context, recipeID int32) ([]G
 			&i.DisplayText,
 			&i.Criticality,
 			&i.IngredientName,
+			&i.IngredientKey,
+			&i.IngredientCategory,
+			&i.IngredientDefaultUnit,
+			&i.IsPantryEssential,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRecipeIngredientsForRecipeIDs = `-- name: GetRecipeIngredientsForRecipeIDs :many
+SELECT ri.id AS id, ri.recipe_id AS recipe_id,
+       COALESCE(ri.ingredient_id, 0)::int AS ingredient_id, ri.amount AS amount,
+       ri.unit AS unit, ri.display_text AS display_text,
+       ri.criticality AS criticality, COALESCE(ri.custom_name, ing.name) AS ingredient_name,
+       ingredient_name_key(COALESCE(ri.custom_name, ing.name)) AS ingredient_key,
+       COALESCE(ing.category, 'Другое') AS ingredient_category,
+       COALESCE(ing.default_unit, '') AS ingredient_default_unit,
+       COALESCE(ing.is_pantry_essential, false) AS is_pantry_essential
+FROM recipe_ingredients ri
+LEFT JOIN ingredients ing ON ing.id = ri.ingredient_id
+WHERE ri.recipe_id = ANY($1::int[])
+ORDER BY ri.recipe_id, CASE ri.criticality
+        WHEN 'основной' THEN 1 WHEN 'важный' THEN 2 WHEN 'опциональный' THEN 3 ELSE 4
+    END, COALESCE(ri.custom_name, ing.name) ASC
+`
+
+type GetRecipeIngredientsForRecipeIDsRow struct {
+	ID                    int32          `json:"id"`
+	RecipeID              int32          `json:"recipe_id"`
+	IngredientID          int32          `json:"ingredient_id"`
+	Amount                pgtype.Numeric `json:"amount"`
+	Unit                  pgtype.Text    `json:"unit"`
+	DisplayText           pgtype.Text    `json:"display_text"`
+	Criticality           string         `json:"criticality"`
+	IngredientName        string         `json:"ingredient_name"`
+	IngredientKey         string         `json:"ingredient_key"`
+	IngredientCategory    string         `json:"ingredient_category"`
+	IngredientDefaultUnit string         `json:"ingredient_default_unit"`
+	IsPantryEssential     bool           `json:"is_pantry_essential"`
+}
+
+func (q *Queries) GetRecipeIngredientsForRecipeIDs(ctx context.Context, recipeIds []int32) ([]GetRecipeIngredientsForRecipeIDsRow, error) {
+	rows, err := q.db.Query(ctx, getRecipeIngredientsForRecipeIDs, recipeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetRecipeIngredientsForRecipeIDsRow{}
+	for rows.Next() {
+		var i GetRecipeIngredientsForRecipeIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RecipeID,
+			&i.IngredientID,
+			&i.Amount,
+			&i.Unit,
+			&i.DisplayText,
+			&i.Criticality,
+			&i.IngredientName,
+			&i.IngredientKey,
 			&i.IngredientCategory,
 			&i.IngredientDefaultUnit,
 			&i.IsPantryEssential,
@@ -421,6 +570,74 @@ func (q *Queries) GetRecipeSteps(ctx context.Context, recipeID int32) ([]GetReci
 	return items, nil
 }
 
+const getRecipeStepsForRecipeIDs = `-- name: GetRecipeStepsForRecipeIDs :many
+SELECT recipe_id AS recipe_id, step_number AS step_number, instruction AS instruction
+FROM recipe_steps
+WHERE recipe_id = ANY($1::int[])
+ORDER BY recipe_id ASC, step_number ASC
+`
+
+type GetRecipeStepsForRecipeIDsRow struct {
+	RecipeID    int32  `json:"recipe_id"`
+	StepNumber  int32  `json:"step_number"`
+	Instruction string `json:"instruction"`
+}
+
+func (q *Queries) GetRecipeStepsForRecipeIDs(ctx context.Context, recipeIds []int32) ([]GetRecipeStepsForRecipeIDsRow, error) {
+	rows, err := q.db.Query(ctx, getRecipeStepsForRecipeIDs, recipeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetRecipeStepsForRecipeIDsRow{}
+	for rows.Next() {
+		var i GetRecipeStepsForRecipeIDsRow
+		if err := rows.Scan(&i.RecipeID, &i.StepNumber, &i.Instruction); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getVisibleRecipeByID = `-- name: GetVisibleRecipeByID :one
+SELECT r.id AS id, r.title AS title, r.description AS description,
+       r.cooking_time_minutes AS cooking_time_minutes, r.difficulty AS difficulty,
+       r.image_url AS image_url, r.created_at AS created_at,
+       r.updated_at AS updated_at, r.search_vector AS search_vector,
+       r.owner_id AS owner_id
+FROM recipes r
+WHERE r.id = $1::int
+  AND (r.owner_id IS NULL OR r.owner_id = $2::uuid)
+LIMIT 1
+`
+
+type GetVisibleRecipeByIDParams struct {
+	ID     int32       `json:"id"`
+	UserID pgtype.UUID `json:"user_id"`
+}
+
+func (q *Queries) GetVisibleRecipeByID(ctx context.Context, arg GetVisibleRecipeByIDParams) (Recipe, error) {
+	row := q.db.QueryRow(ctx, getVisibleRecipeByID, arg.ID, arg.UserID)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.CookingTimeMinutes,
+		&i.Difficulty,
+		&i.ImageUrl,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.SearchVector,
+		&i.OwnerID,
+	)
+	return i, err
+}
+
 const isRecipeFavorite = `-- name: IsRecipeFavorite :one
 SELECT EXISTS (SELECT 1 FROM recipe_favorites
     WHERE user_id = $1 AND recipe_id = $2)
@@ -439,16 +656,42 @@ func (q *Queries) IsRecipeFavorite(ctx context.Context, arg IsRecipeFavoritePara
 }
 
 const listAllRecipesForMatch = `-- name: ListAllRecipesForMatch :many
-SELECT id AS id, title AS title, description AS description,
-       cooking_time_minutes AS cooking_time_minutes, difficulty AS difficulty,
-       image_url AS image_url, created_at AS created_at,
-       updated_at AS updated_at, search_vector AS search_vector
-FROM recipes
-ORDER BY id ASC
+SELECT r.id AS id, r.title AS title, r.description AS description,
+       r.cooking_time_minutes AS cooking_time_minutes, r.difficulty AS difficulty,
+       r.image_url AS image_url, r.created_at AS created_at,
+       r.updated_at AS updated_at, r.search_vector AS search_vector,
+       r.owner_id AS owner_id
+FROM recipes r
+WHERE (r.owner_id IS NULL OR r.owner_id = $1::uuid)
+  AND (
+      $2::text IS NULL OR $2::text = ''
+      OR EXISTS (
+          SELECT 1 FROM search_recipe_ids($2::text) found
+          WHERE found.recipe_id = r.id
+      )
+  )
+  AND ($3::text IS NULL OR $3::text = '' OR r.difficulty = $3)
+  AND ($4::int IS NULL OR $4::int = 0 OR r.cooking_time_minutes <= $4)
+  AND ($5::int IS NULL OR $5::int = 0 OR r.cooking_time_minutes >= $5)
+ORDER BY r.id ASC
 `
 
-func (q *Queries) ListAllRecipesForMatch(ctx context.Context) ([]Recipe, error) {
-	rows, err := q.db.Query(ctx, listAllRecipesForMatch)
+type ListAllRecipesForMatchParams struct {
+	UserID     pgtype.UUID `json:"user_id"`
+	Query      pgtype.Text `json:"query"`
+	Difficulty pgtype.Text `json:"difficulty"`
+	MaxTime    pgtype.Int4 `json:"max_time"`
+	MinTime    pgtype.Int4 `json:"min_time"`
+}
+
+func (q *Queries) ListAllRecipesForMatch(ctx context.Context, arg ListAllRecipesForMatchParams) ([]Recipe, error) {
+	rows, err := q.db.Query(ctx, listAllRecipesForMatch,
+		arg.UserID,
+		arg.Query,
+		arg.Difficulty,
+		arg.MaxTime,
+		arg.MinTime,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -466,6 +709,7 @@ func (q *Queries) ListAllRecipesForMatch(ctx context.Context) ([]Recipe, error) 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SearchVector,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -481,15 +725,41 @@ const listFavoriteRecipes = `-- name: ListFavoriteRecipes :many
 SELECT r.id AS id, r.title AS title, r.description AS description,
        r.cooking_time_minutes AS cooking_time_minutes, r.difficulty AS difficulty,
        r.image_url AS image_url, r.created_at AS created_at,
-       r.updated_at AS updated_at, r.search_vector AS search_vector
+       r.updated_at AS updated_at, r.search_vector AS search_vector,
+       r.owner_id AS owner_id
 FROM recipes r
 JOIN recipe_favorites rf ON rf.recipe_id = r.id
-WHERE rf.user_id = $1
+WHERE rf.user_id = $1::uuid
+  AND (r.owner_id IS NULL OR r.owner_id = $1::uuid)
+  AND (
+      $2::text IS NULL OR $2::text = ''
+      OR EXISTS (
+          SELECT 1 FROM search_recipe_ids($2::text) found
+          WHERE found.recipe_id = r.id
+      )
+  )
+  AND ($3::text IS NULL OR $3::text = '' OR r.difficulty = $3)
+  AND ($4::int IS NULL OR $4::int = 0 OR r.cooking_time_minutes <= $4)
+  AND ($5::int IS NULL OR $5::int = 0 OR r.cooking_time_minutes >= $5)
 ORDER BY rf.created_at DESC
 `
 
-func (q *Queries) ListFavoriteRecipes(ctx context.Context, userID pgtype.UUID) ([]Recipe, error) {
-	rows, err := q.db.Query(ctx, listFavoriteRecipes, userID)
+type ListFavoriteRecipesParams struct {
+	UserID     pgtype.UUID `json:"user_id"`
+	Query      pgtype.Text `json:"query"`
+	Difficulty pgtype.Text `json:"difficulty"`
+	MaxTime    pgtype.Int4 `json:"max_time"`
+	MinTime    pgtype.Int4 `json:"min_time"`
+}
+
+func (q *Queries) ListFavoriteRecipes(ctx context.Context, arg ListFavoriteRecipesParams) ([]Recipe, error) {
+	rows, err := q.db.Query(ctx, listFavoriteRecipes,
+		arg.UserID,
+		arg.Query,
+		arg.Difficulty,
+		arg.MaxTime,
+		arg.MinTime,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -507,6 +777,7 @@ func (q *Queries) ListFavoriteRecipes(ctx context.Context, userID pgtype.UUID) (
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SearchVector,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -518,49 +789,45 @@ func (q *Queries) ListFavoriteRecipes(ctx context.Context, userID pgtype.UUID) (
 	return items, nil
 }
 
-const listRecipes = `-- name: ListRecipes :many
-SELECT 
-    r.id AS id,
-    r.title AS title,
-    r.description AS description,
-    r.cooking_time_minutes AS cooking_time_minutes,
-    r.difficulty AS difficulty,
-    r.image_url AS image_url,
-    r.created_at AS created_at,
-    r.updated_at AS updated_at,
-    r.search_vector AS search_vector
+const listMyRecipes = `-- name: ListMyRecipes :many
+SELECT r.id AS id, r.title AS title, r.description AS description,
+       r.cooking_time_minutes AS cooking_time_minutes, r.difficulty AS difficulty,
+       r.image_url AS image_url, r.created_at AS created_at,
+       r.updated_at AS updated_at, r.search_vector AS search_vector,
+       r.owner_id AS owner_id
 FROM recipes r
-WHERE 
-    (
-        $1::text IS NULL OR $1::text = ''
-        OR r.search_vector @@ plainto_tsquery('russian', $1)
-        OR r.title ILIKE '%' || $1 || '%'
-        OR EXISTS (
-            SELECT 1 FROM recipe_ingredients ri
-            JOIN ingredients ing ON ing.id = ri.ingredient_id
-            WHERE ri.recipe_id = r.id
-              AND ing.name ILIKE '%' || $1 || '%'
-        )
-    )
-    AND ($2::text IS NULL OR $2::text = '' OR r.difficulty = $2)
-    AND ($3::int IS NULL OR $3::int = 0 OR r.cooking_time_minutes <= $3)
-ORDER BY r.title ASC
-LIMIT $5 OFFSET $4
+WHERE r.owner_id = $1::uuid
+  AND (
+      $2::text IS NULL OR $2::text = ''
+      OR EXISTS (
+          SELECT 1 FROM search_recipe_ids($2::text) found
+          WHERE found.recipe_id = r.id
+      )
+  )
+  AND ($3::text IS NULL OR $3::text = '' OR r.difficulty = $3)
+  AND ($4::int IS NULL OR $4::int = 0 OR r.cooking_time_minutes <= $4)
+  AND ($5::int IS NULL OR $5::int = 0 OR r.cooking_time_minutes >= $5)
+ORDER BY r.id DESC
+LIMIT $7 OFFSET $6
 `
 
-type ListRecipesParams struct {
+type ListMyRecipesParams struct {
+	OwnerID    pgtype.UUID `json:"owner_id"`
 	Query      pgtype.Text `json:"query"`
 	Difficulty pgtype.Text `json:"difficulty"`
 	MaxTime    pgtype.Int4 `json:"max_time"`
+	MinTime    pgtype.Int4 `json:"min_time"`
 	OffsetVal  int32       `json:"offset_val"`
 	LimitVal   int32       `json:"limit_val"`
 }
 
-func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Recipe, error) {
-	rows, err := q.db.Query(ctx, listRecipes,
+func (q *Queries) ListMyRecipes(ctx context.Context, arg ListMyRecipesParams) ([]Recipe, error) {
+	rows, err := q.db.Query(ctx, listMyRecipes,
+		arg.OwnerID,
 		arg.Query,
 		arg.Difficulty,
 		arg.MaxTime,
+		arg.MinTime,
 		arg.OffsetVal,
 		arg.LimitVal,
 	)
@@ -581,6 +848,82 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Rec
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SearchVector,
+			&i.OwnerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecipes = `-- name: ListRecipes :many
+SELECT
+    r.id AS id,
+    r.title AS title,
+    r.description AS description,
+    r.cooking_time_minutes AS cooking_time_minutes,
+    r.difficulty AS difficulty,
+    r.image_url AS image_url,
+    r.created_at AS created_at,
+    r.updated_at AS updated_at,
+    r.search_vector AS search_vector,
+    r.owner_id AS owner_id
+FROM recipes r
+WHERE r.owner_id IS NULL
+  AND (
+      $1::text IS NULL OR $1::text = ''
+      OR EXISTS (
+          SELECT 1 FROM search_recipe_ids($1::text) found
+          WHERE found.recipe_id = r.id
+      )
+  )
+  AND ($2::text IS NULL OR $2::text = '' OR r.difficulty = $2)
+  AND ($3::int IS NULL OR $3::int = 0 OR r.cooking_time_minutes <= $3)
+  AND ($4::int IS NULL OR $4::int = 0 OR r.cooking_time_minutes >= $4)
+ORDER BY r.title ASC
+LIMIT $6 OFFSET $5
+`
+
+type ListRecipesParams struct {
+	Query      pgtype.Text `json:"query"`
+	Difficulty pgtype.Text `json:"difficulty"`
+	MaxTime    pgtype.Int4 `json:"max_time"`
+	MinTime    pgtype.Int4 `json:"min_time"`
+	OffsetVal  int32       `json:"offset_val"`
+	LimitVal   int32       `json:"limit_val"`
+}
+
+func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Recipe, error) {
+	rows, err := q.db.Query(ctx, listRecipes,
+		arg.Query,
+		arg.Difficulty,
+		arg.MaxTime,
+		arg.MinTime,
+		arg.OffsetVal,
+		arg.LimitVal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Recipe{}
+	for rows.Next() {
+		var i Recipe
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Description,
+			&i.CookingTimeMinutes,
+			&i.Difficulty,
+			&i.ImageUrl,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.SearchVector,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -593,8 +936,10 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Rec
 }
 
 const listUserFavoriteRecipeIDs = `-- name: ListUserFavoriteRecipeIDs :many
-SELECT recipe_id AS recipe_id FROM recipe_favorites
-WHERE user_id = $1
+SELECT rf.recipe_id AS recipe_id
+FROM recipe_favorites rf
+JOIN recipes r ON r.id = rf.recipe_id
+WHERE rf.user_id = $1 AND (r.owner_id IS NULL OR r.owner_id = $1)
 `
 
 func (q *Queries) ListUserFavoriteRecipeIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error) {
@@ -629,6 +974,22 @@ type RemoveRecipeFavoriteParams struct {
 
 func (q *Queries) RemoveRecipeFavorite(ctx context.Context, arg RemoveRecipeFavoriteParams) error {
 	_, err := q.db.Exec(ctx, removeRecipeFavorite, arg.UserID, arg.RecipeID)
+	return err
+}
+
+const savePersonalRecipePhoto = `-- name: SavePersonalRecipePhoto :exec
+INSERT INTO personal_recipe_photos (recipe_id, jpeg)
+VALUES ($1, $2)
+ON CONFLICT (recipe_id) DO UPDATE SET jpeg = EXCLUDED.jpeg
+`
+
+type SavePersonalRecipePhotoParams struct {
+	RecipeID int32  `json:"recipe_id"`
+	Jpeg     []byte `json:"jpeg"`
+}
+
+func (q *Queries) SavePersonalRecipePhoto(ctx context.Context, arg SavePersonalRecipePhotoParams) error {
+	_, err := q.db.Exec(ctx, savePersonalRecipePhoto, arg.RecipeID, arg.Jpeg)
 	return err
 }
 

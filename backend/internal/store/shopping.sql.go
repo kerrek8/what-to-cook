@@ -103,9 +103,10 @@ SELECT
     s.is_bought AS is_bought,
     s.created_at AS created_at,
     s.updated_at AS updated_at,
-    ing.name AS ingredient_name,
+    COALESCE(s.custom_name, ing.name, '') AS ingredient_name,
     ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(s.custom_name, ing.name, '')) AS ingredient_key
 FROM shopping_list_items s
 LEFT JOIN ingredients ing ON ing.id = s.ingredient_id
 WHERE s.id = $1 AND s.user_id = $2
@@ -127,9 +128,10 @@ type GetShoppingItemByIDAndUserIDRow struct {
 	IsBought              bool               `json:"is_bought"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
-	IngredientName        pgtype.Text        `json:"ingredient_name"`
+	IngredientName        string             `json:"ingredient_name"`
 	IngredientCategory    pgtype.Text        `json:"ingredient_category"`
 	IngredientDefaultUnit pgtype.Text        `json:"ingredient_default_unit"`
+	IngredientKey         string             `json:"ingredient_key"`
 }
 
 func (q *Queries) GetShoppingItemByIDAndUserID(ctx context.Context, arg GetShoppingItemByIDAndUserIDParams) (GetShoppingItemByIDAndUserIDRow, error) {
@@ -148,6 +150,7 @@ func (q *Queries) GetShoppingItemByIDAndUserID(ctx context.Context, arg GetShopp
 		&i.IngredientName,
 		&i.IngredientCategory,
 		&i.IngredientDefaultUnit,
+		&i.IngredientKey,
 	)
 	return i, err
 }
@@ -190,6 +193,47 @@ func (q *Queries) GetShoppingItemByIngredientAndUserID(ctx context.Context, arg 
 	return i, err
 }
 
+const getShoppingItemByIngredientKeyAndUserID = `-- name: GetShoppingItemByIngredientKeyAndUserID :one
+SELECT
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at
+FROM shopping_list_items s
+LEFT JOIN ingredients ing ON ing.id = s.ingredient_id
+WHERE s.user_id = $1
+  AND s.is_bought = FALSE
+  AND ingredient_name_key(COALESCE(s.custom_name, ing.name, '')) = $2::text
+LIMIT 1
+`
+
+type GetShoppingItemByIngredientKeyAndUserIDParams struct {
+	UserID        pgtype.UUID `json:"user_id"`
+	IngredientKey string      `json:"ingredient_key"`
+}
+
+func (q *Queries) GetShoppingItemByIngredientKeyAndUserID(ctx context.Context, arg GetShoppingItemByIngredientKeyAndUserIDParams) (ShoppingListItem, error) {
+	row := q.db.QueryRow(ctx, getShoppingItemByIngredientKeyAndUserID, arg.UserID, arg.IngredientKey)
+	var i ShoppingListItem
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.IngredientID,
+		&i.CustomName,
+		&i.Amount,
+		&i.Unit,
+		&i.IsBought,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listShoppingItemsByUserID = `-- name: ListShoppingItemsByUserID :many
 SELECT 
     s.id AS id,
@@ -201,9 +245,10 @@ SELECT
     s.is_bought AS is_bought,
     s.created_at AS created_at,
     s.updated_at AS updated_at,
-    ing.name AS ingredient_name,
+    COALESCE(s.custom_name, ing.name, '') AS ingredient_name,
     ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(s.custom_name, ing.name, '')) AS ingredient_key
 FROM shopping_list_items s
 LEFT JOIN ingredients ing ON ing.id = s.ingredient_id
 WHERE s.user_id = $1
@@ -222,9 +267,10 @@ type ListShoppingItemsByUserIDRow struct {
 	IsBought              bool               `json:"is_bought"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
-	IngredientName        pgtype.Text        `json:"ingredient_name"`
+	IngredientName        string             `json:"ingredient_name"`
 	IngredientCategory    pgtype.Text        `json:"ingredient_category"`
 	IngredientDefaultUnit pgtype.Text        `json:"ingredient_default_unit"`
+	IngredientKey         string             `json:"ingredient_key"`
 }
 
 func (q *Queries) ListShoppingItemsByUserID(ctx context.Context, userID pgtype.UUID) ([]ListShoppingItemsByUserIDRow, error) {
@@ -249,6 +295,7 @@ func (q *Queries) ListShoppingItemsByUserID(ctx context.Context, userID pgtype.U
 			&i.IngredientName,
 			&i.IngredientCategory,
 			&i.IngredientDefaultUnit,
+			&i.IngredientKey,
 		); err != nil {
 			return nil, err
 		}
@@ -339,7 +386,8 @@ RETURNING
     in_stock AS in_stock,
     expiration_date AS expiration_date,
     created_at AS created_at,
-    updated_at AS updated_at
+    updated_at AS updated_at,
+    category_override AS category_override
 `
 
 func (q *Queries) TransferBoughtItemsToInventory(ctx context.Context, userID pgtype.UUID) ([]InventoryItem, error) {
@@ -363,6 +411,7 @@ func (q *Queries) TransferBoughtItemsToInventory(ctx context.Context, userID pgt
 			&i.ExpirationDate,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CategoryOverride,
 		); err != nil {
 			return nil, err
 		}

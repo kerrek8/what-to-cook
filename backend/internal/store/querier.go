@@ -11,17 +11,23 @@ import (
 )
 
 type Querier interface {
+	AddCookingEventIngredient(ctx context.Context, arg AddCookingEventIngredientParams) error
+	AddCustomRecipeIngredient(ctx context.Context, arg AddCustomRecipeIngredientParams) error
 	AddRecipeFavorite(ctx context.Context, arg AddRecipeFavoriteParams) error
-	AddRecipeIngredient(ctx context.Context, arg AddRecipeIngredientParams) (RecipeIngredient, error)
+	AddRecipeIngredient(ctx context.Context, arg AddRecipeIngredientParams) (AddRecipeIngredientRow, error)
 	AddRecipeStep(ctx context.Context, arg AddRecipeStepParams) error
 	AddUserExcludedIngredient(ctx context.Context, arg AddUserExcludedIngredientParams) error
 	AddUserPantryIngredient(ctx context.Context, arg AddUserPantryIngredientParams) error
 	ClearUserExcludedIngredients(ctx context.Context, userID pgtype.UUID) error
 	ClearUserPantryIngredients(ctx context.Context, userID pgtype.UUID) error
+	CountCookingEvents(ctx context.Context, userID pgtype.UUID) (int64, error)
+	CountMyRecipes(ctx context.Context, arg CountMyRecipesParams) (int64, error)
 	CountRecipes(ctx context.Context, arg CountRecipesParams) (int64, error)
 	CountTotalRecipes(ctx context.Context) (int64, error)
+	CreateCookingEvent(ctx context.Context, arg CreateCookingEventParams) (pgtype.UUID, error)
 	CreateIngredient(ctx context.Context, arg CreateIngredientParams) (Ingredient, error)
 	CreateInventoryItem(ctx context.Context, arg CreateInventoryItemParams) (InventoryItem, error)
+	CreatePersonalRecipe(ctx context.Context, arg CreatePersonalRecipeParams) (Recipe, error)
 	CreateRecipe(ctx context.Context, arg CreateRecipeParams) (Recipe, error)
 	CreateShoppingItem(ctx context.Context, arg CreateShoppingItemParams) (ShoppingListItem, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
@@ -32,25 +38,34 @@ type Querier interface {
 	DeleteRecipeIngredients(ctx context.Context, recipeID int32) error
 	DeleteRecipeSteps(ctx context.Context, recipeID int32) error
 	DeleteShoppingItem(ctx context.Context, arg DeleteShoppingItemParams) error
-	GetAllRecipeIngredientsWithDetails(ctx context.Context) ([]GetAllRecipeIngredientsWithDetailsRow, error)
-	GetAllRecipeSteps(ctx context.Context) ([]GetAllRecipeStepsRow, error)
+	GetCookingEventByClientID(ctx context.Context, arg GetCookingEventByClientIDParams) (GetCookingEventByClientIDRow, error)
 	GetIngredientByID(ctx context.Context, id int32) (Ingredient, error)
+	GetIngredientByKey(ctx context.Context, name string) (Ingredient, error)
 	GetIngredientByNameCaseInsensitive(ctx context.Context, lower string) (Ingredient, error)
+	GetIngredientNameKey(ctx context.Context, inputName string) (string, error)
 	GetInventoryItemByIDAndUserID(ctx context.Context, arg GetInventoryItemByIDAndUserIDParams) (GetInventoryItemByIDAndUserIDRow, error)
+	GetMostUsedCookingIngredient(ctx context.Context, userID pgtype.UUID) (string, error)
+	GetPersonalRecipePhoto(ctx context.Context, arg GetPersonalRecipePhotoParams) ([]byte, error)
 	GetRecipeByID(ctx context.Context, id int32) (Recipe, error)
 	GetRecipeByTitle(ctx context.Context, lower string) (Recipe, error)
 	GetRecipeIngredients(ctx context.Context, recipeID int32) ([]GetRecipeIngredientsRow, error)
+	GetRecipeIngredientsForRecipeIDs(ctx context.Context, recipeIds []int32) ([]GetRecipeIngredientsForRecipeIDsRow, error)
 	GetRecipeSteps(ctx context.Context, recipeID int32) ([]GetRecipeStepsRow, error)
+	GetRecipeStepsForRecipeIDs(ctx context.Context, recipeIds []int32) ([]GetRecipeStepsForRecipeIDsRow, error)
 	GetShoppingItemByIDAndUserID(ctx context.Context, arg GetShoppingItemByIDAndUserIDParams) (GetShoppingItemByIDAndUserIDRow, error)
 	GetShoppingItemByIngredientAndUserID(ctx context.Context, arg GetShoppingItemByIngredientAndUserIDParams) (ShoppingListItem, error)
+	GetShoppingItemByIngredientKeyAndUserID(ctx context.Context, arg GetShoppingItemByIngredientKeyAndUserIDParams) (ShoppingListItem, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
+	GetVisibleRecipeByID(ctx context.Context, arg GetVisibleRecipeByIDParams) (Recipe, error)
 	IsRecipeFavorite(ctx context.Context, arg IsRecipeFavoriteParams) (bool, error)
-	ListAllRecipesForMatch(ctx context.Context) ([]Recipe, error)
+	ListAllRecipesForMatch(ctx context.Context, arg ListAllRecipesForMatchParams) ([]Recipe, error)
+	ListCookingEvents(ctx context.Context, arg ListCookingEventsParams) ([]ListCookingEventsRow, error)
 	ListExpiringInventoryItems(ctx context.Context, arg ListExpiringInventoryItemsParams) ([]ListExpiringInventoryItemsRow, error)
-	ListFavoriteRecipes(ctx context.Context, userID pgtype.UUID) ([]Recipe, error)
+	ListFavoriteRecipes(ctx context.Context, arg ListFavoriteRecipesParams) ([]Recipe, error)
 	ListIngredients(ctx context.Context) ([]Ingredient, error)
 	ListInventoryItemsByUserID(ctx context.Context, userID pgtype.UUID) ([]ListInventoryItemsByUserIDRow, error)
+	ListMyRecipes(ctx context.Context, arg ListMyRecipesParams) ([]Recipe, error)
 	ListPushSubscriptionsByUserID(ctx context.Context, userID pgtype.UUID) ([]PushSubscription, error)
 	ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Recipe, error)
 	ListShoppingItemsByUserID(ctx context.Context, userID pgtype.UUID) ([]ListShoppingItemsByUserIDRow, error)
@@ -58,6 +73,7 @@ type Querier interface {
 	ListUserFavoriteRecipeIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error)
 	ListUserPantryIngredientIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error)
 	RemoveRecipeFavorite(ctx context.Context, arg RemoveRecipeFavoriteParams) error
+	SavePersonalRecipePhoto(ctx context.Context, arg SavePersonalRecipePhotoParams) error
 	SearchIngredients(ctx context.Context, arg SearchIngredientsParams) ([]Ingredient, error)
 	SetShoppingItemBoughtStatus(ctx context.Context, arg SetShoppingItemBoughtStatusParams) (ShoppingListItem, error)
 	SetUserCustomPantryFlag(ctx context.Context, arg SetUserCustomPantryFlagParams) error

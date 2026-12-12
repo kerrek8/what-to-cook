@@ -16,6 +16,7 @@ import (
 var (
 	ErrShoppingItemNotFound = errors.New("shopping item not found")
 	ErrInvalidShoppingItem  = errors.New("either ingredient_id or custom_name must be provided")
+	ErrStaleRecipeCandidate = errors.New("selected inventory candidate is no longer available")
 )
 
 type ShoppingService interface {
@@ -25,16 +26,21 @@ type ShoppingService interface {
 	Update(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, req dto.UpdateShoppingItemRequest) (*dto.ShoppingItemResponse, error)
 	SetStatus(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, isBought bool) (*dto.ShoppingItemResponse, error)
 	Delete(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
-	AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error)
+	AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32, req dto.AddFromRecipeRequest) (*dto.AddFromRecipeResponse, error)
 	TransferToInventory(ctx context.Context, userID uuid.UUID) (*dto.TransferToInventoryResponse, error)
 }
 
 type shoppingService struct {
 	store store.Querier
+	runTx RunTx
 }
 
-func NewShoppingService(st store.Querier) ShoppingService {
-	return &shoppingService{store: st}
+func NewShoppingService(st store.Querier, transactionRunners ...RunTx) ShoppingService {
+	var runTx RunTx
+	if len(transactionRunners) > 0 {
+		runTx = transactionRunners[0]
+	}
+	return &shoppingService{store: st, runTx: runTx}
 }
 
 func (s *shoppingService) List(ctx context.Context, userID uuid.UUID) (dto.ShoppingListResponse, error) {
@@ -245,9 +251,40 @@ func (s *shoppingService) Delete(ctx context.Context, userID uuid.UUID, itemID u
 	})
 }
 
-func (s *shoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
-	_, err := s.store.GetRecipeByID(ctx, recipeID)
-	if err != nil {
+func (s *shoppingService) AddMissingFromRecipe(
+	ctx context.Context,
+	userID uuid.UUID,
+	recipeID int32,
+	servings int32,
+	req dto.AddFromRecipeRequest,
+) (*dto.AddFromRecipeResponse, error) {
+	runTx := s.runTx
+	if runTx == nil {
+		runTx = func(ctx context.Context, operation func(store.Querier) error) error {
+			return operation(s.store)
+		}
+	}
+
+	var response *dto.AddFromRecipeResponse
+	err := runTx(ctx, func(txStore store.Querier) error {
+		txService := &shoppingService{store: txStore}
+		var err error
+		response, err = txService.addMissingFromRecipe(ctx, userID, recipeID, servings, req)
+		return err
+	})
+	return response, err
+}
+
+func (s *shoppingService) addMissingFromRecipe(
+	ctx context.Context,
+	userID uuid.UUID,
+	recipeID int32,
+	servings int32,
+	req dto.AddFromRecipeRequest,
+) (*dto.AddFromRecipeResponse, error) {
+	if _, err := s.store.GetVisibleRecipeByID(ctx, store.GetVisibleRecipeByIDParams{
+		ID: recipeID, UserID: pgtype.UUID{Bytes: userID, Valid: true},
+	}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrRecipeNotFound
 		}
@@ -258,56 +295,144 @@ func (s *shoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.
 	if err != nil {
 		return nil, err
 	}
+	recipeIngredientsByID := make(map[int32]store.GetRecipeIngredientsRow, len(recipeIngredients))
+	for _, ingredient := range recipeIngredients {
+		recipeIngredientsByID[ingredient.ID] = ingredient
+	}
 
-	invItems, err := s.store.ListInventoryItemsByUserID(ctx, pgtype.UUID{Bytes: userID, Valid: true})
+	userIDParam := pgtype.UUID{Bytes: userID, Valid: true}
+	user, err := s.store.GetUserByID(ctx, userIDParam)
 	if err != nil {
 		return nil, err
 	}
-
-	availableSet := make(map[int32]bool)
-	for _, item := range invItems {
-		if item.InStock && item.IngredientID.Valid {
-			availableSet[item.IngredientID.Int32] = true
+	excludedIDs, err := s.store.ListUserExcludedIngredientIDs(ctx, userIDParam)
+	if err != nil {
+		return nil, err
+	}
+	excludedSet := make(map[int32]bool, len(excludedIDs))
+	for _, id := range excludedIDs {
+		excludedSet[id] = true
+	}
+	pantrySet := make(map[int32]bool)
+	if user.HasCustomPantry {
+		pantryIDs, err := s.store.ListUserPantryIngredientIDs(ctx, userIDParam)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range pantryIDs {
+			pantrySet[id] = true
 		}
 	}
 
-	var addedItems []dto.ShoppingItemResponse
-	for _, rIng := range recipeIngredients {
-		if rIng.IsPantryEssential {
+	invItems, err := s.store.ListInventoryItemsByUserID(ctx, userIDParam)
+	if err != nil {
+		return nil, err
+	}
+	availableSet := make(map[int32]bool)
+	availableNames := make(map[string]bool)
+	for _, item := range invItems {
+		if !item.InStock {
 			continue
 		}
-		if availableSet[rIng.IngredientID] {
+		if item.IngredientID.Valid {
+			availableSet[item.IngredientID.Int32] = true
+		}
+		if key := item.IngredientKey; key != "" {
+			availableNames[key] = true
+		}
+	}
+
+	confirmedIngredientIDs := make(map[int32]bool, len(req.Confirmed))
+	usedInventoryIDs := make(map[uuid.UUID]bool, len(req.Confirmed))
+	for _, confirmed := range req.Confirmed {
+		recipeIngredient, ok := recipeIngredientsByID[confirmed.RecipeIngredientID]
+		if !ok || confirmedIngredientIDs[confirmed.RecipeIngredientID] {
+			return nil, ErrStaleRecipeCandidate
+		}
+
+		inventoryID, err := uuid.Parse(confirmed.InventoryItemID)
+		if err != nil || usedInventoryIDs[inventoryID] {
+			return nil, ErrStaleRecipeCandidate
+		}
+		inventoryItem, err := s.store.GetInventoryItemByIDAndUserID(ctx, store.GetInventoryItemByIDAndUserIDParams{
+			ID:     pgtype.UUID{Bytes: inventoryID, Valid: true},
+			UserID: userIDParam,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrStaleRecipeCandidate
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !inventoryItem.InStock ||
+			(inventoryItem.IngredientID.Valid && excludedSet[inventoryItem.IngredientID.Int32]) ||
+			(inventoryItem.IngredientID.Valid && inventoryItem.IngredientID.Int32 == recipeIngredient.IngredientID) ||
+			availableSet[recipeIngredient.IngredientID] ||
+			availableNames[recipeIngredient.IngredientKey] {
+			return nil, ErrStaleRecipeCandidate
+		}
+
+		candidate := ingredientCandidate{
+			id:      inventoryID.String(),
+			name:    inventoryItem.IngredientName,
+			key:     ingredientKeyFromString(inventoryItem.IngredientKey),
+			inStock: inventoryItem.InStock,
+		}
+		if findPossibleIngredientCandidate(
+			recipeIngredient.IngredientName,
+			ingredientKeyFromString(recipeIngredient.IngredientKey),
+			[]ingredientCandidate{candidate},
+		) == nil {
+			return nil, ErrStaleRecipeCandidate
+		}
+
+		confirmedIngredientIDs[confirmed.RecipeIngredientID] = true
+		usedInventoryIDs[inventoryID] = true
+	}
+
+	addedItems := make([]dto.ShoppingItemResponse, 0)
+	for _, recipeIngredient := range recipeIngredients {
+		isPantryEssential := recipeIngredient.IsPantryEssential
+		if user.HasCustomPantry {
+			isPantryEssential = pantrySet[recipeIngredient.IngredientID]
+		}
+		if isPantryEssential || confirmedIngredientIDs[recipeIngredient.ID] ||
+			availableSet[recipeIngredient.IngredientID] ||
+			availableNames[recipeIngredient.IngredientKey] {
 			continue
 		}
 
-		existing, err := s.store.GetShoppingItemByIngredientAndUserID(ctx, store.GetShoppingItemByIngredientAndUserIDParams{
-			UserID:       pgtype.UUID{Bytes: userID, Valid: true},
-			IngredientID: pgtype.Int4{Int32: rIng.IngredientID, Valid: true},
+		existing, err := s.store.GetShoppingItemByIngredientKeyAndUserID(ctx, store.GetShoppingItemByIngredientKeyAndUserIDParams{
+			UserID:        userIDParam,
+			IngredientKey: recipeIngredient.IngredientKey,
 		})
 		if err == nil && existing.ID.Valid {
 			continue
 		}
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
 
-		amount := rIng.Amount
+		amount := recipeIngredient.Amount
 		if baseAmount := numericToFloat(amount); baseAmount != nil {
 			_ = amount.Scan(fmt.Sprintf("%.2f", *baseAmount*float64(servings)/2))
 		}
 		created, err := s.store.CreateShoppingItem(ctx, store.CreateShoppingItemParams{
-			UserID:       pgtype.UUID{Bytes: userID, Valid: true},
-			IngredientID: pgtype.Int4{Int32: rIng.IngredientID, Valid: true},
-			CustomName:   pgtype.Text{String: rIng.IngredientName, Valid: true},
+			UserID:       userIDParam,
+			IngredientID: pgtype.Int4{Int32: recipeIngredient.IngredientID, Valid: recipeIngredient.IngredientID > 0},
+			CustomName:   pgtype.Text{String: recipeIngredient.IngredientName, Valid: true},
 			Amount:       amount,
-			Unit:         rIng.Unit,
+			Unit:         recipeIngredient.Unit,
 			IsBought:     false,
 		})
 		if err != nil {
 			return nil, err
 		}
-
 		itemDTO, err := s.GetByID(ctx, userID, uuid.UUID(created.ID.Bytes))
-		if err == nil && itemDTO != nil {
-			addedItems = append(addedItems, *itemDTO)
+		if err != nil {
+			return nil, err
 		}
+		addedItems = append(addedItems, *itemDTO)
 	}
 
 	return &dto.AddFromRecipeResponse{
@@ -340,11 +465,9 @@ func mapShoppingListRowToDTO(row store.ListShoppingItemsByUserIDRow) dto.Shoppin
 		ingredientID = &row.IngredientID.Int32
 	}
 
-	name := "Без названия"
-	if row.IngredientName.Valid && row.IngredientName.String != "" {
-		name = row.IngredientName.String
-	} else if row.CustomName.Valid && row.CustomName.String != "" {
-		name = row.CustomName.String
+	name := strings.TrimSpace(row.IngredientName)
+	if name == "" {
+		name = "Без названия"
 	}
 
 	category := "Другое"
@@ -378,11 +501,9 @@ func mapShoppingGetRowToDTO(row store.GetShoppingItemByIDAndUserIDRow) dto.Shopp
 		ingredientID = &row.IngredientID.Int32
 	}
 
-	name := "Без названия"
-	if row.IngredientName.Valid && row.IngredientName.String != "" {
-		name = row.IngredientName.String
-	} else if row.CustomName.Valid && row.CustomName.String != "" {
-		name = row.CustomName.String
+	name := strings.TrimSpace(row.IngredientName)
+	if name == "" {
+		name = "Без названия"
 	}
 
 	category := "Другое"

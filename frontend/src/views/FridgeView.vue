@@ -6,6 +6,7 @@ import ProductCard from '@/components/inventory/ProductCard.vue'
 import AddProductSheet from '@/components/inventory/AddProductSheet.vue'
 import FridgeSummaryCard from '@/components/inventory/FridgeSummaryCard.vue'
 import { Search, X, Plus, Refrigerator, ArrowUpDown } from 'lucide-vue-next'
+import { getProductCategory } from '@/utils/productCategories'
 
 const inventoryStore = useInventoryStore()
 const toast = useToastStore()
@@ -18,6 +19,12 @@ const sortLabel = computed(() => {
   if (inventoryStore.sortBy === 'created') return 'Сначала новые'
   return 'По сроку'
 })
+
+function isActiveCategory(category: string) {
+  const activeCategory = inventoryStore.activeCategory
+  if (activeCategory === 'all' || activeCategory === 'expired' || activeCategory === 'expiring') return false
+  return getProductCategory(activeCategory).key === getProductCategory(category).key
+}
 
 function cycleSort() {
   if (inventoryStore.sortBy === 'expiration') {
@@ -112,7 +119,8 @@ onMounted(() => {
     <div class="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 py-0.5">
       <button
         type="button"
-        class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all border shadow-xs whitespace-nowrap"
+        class="shrink-0 min-h-11 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all border shadow-xs whitespace-nowrap"
+        :aria-pressed="inventoryStore.activeCategory === 'all'"
         :class="
           inventoryStore.activeCategory === 'all'
             ? 'bg-emerald-950 text-white border-emerald-950 shadow-sm'
@@ -126,9 +134,10 @@ onMounted(() => {
         v-for="cat in inventoryStore.categories"
         :key="cat"
         type="button"
-        class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all border shadow-xs whitespace-nowrap"
+        class="shrink-0 min-h-11 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all border shadow-xs whitespace-nowrap"
+        :aria-pressed="isActiveCategory(cat)"
         :class="
-          inventoryStore.activeCategory === cat
+          isActiveCategory(cat)
             ? 'bg-emerald-950 text-white border-emerald-950 shadow-sm'
             : 'bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50'
         "
@@ -181,19 +190,11 @@ onMounted(() => {
         >
           Все категории
         </button>
-        <button
-          type="button"
-          class="py-2.5 px-5 rounded-2xl bg-emerald-950 text-white text-sm font-semibold flex items-center gap-2 hover:bg-emerald-900 active:scale-98 transition-all shadow-md shadow-emerald-950/15"
-          @click="showAddSheet = true"
-        >
-          <Plus class="w-4 h-4 stroke-[2.5px]" />
-          <span>Добавить продукт</span>
-        </button>
       </div>
     </div>
 
     <!-- Floating Action Button (FAB) -->
-    <div class="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] inset-x-0 max-w-lg mx-auto flex justify-center pointer-events-none z-30 px-4">
+    <div class="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] inset-x-0 app-frame-width flex justify-center pointer-events-none z-30 px-4">
       <button
         type="button"
         class="pointer-events-auto py-3 px-6 rounded-full bg-emerald-950 text-white text-sm font-bold flex items-center gap-2 shadow-elevated hover:bg-emerald-900 active:scale-95 transition-all"

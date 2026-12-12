@@ -46,8 +46,10 @@ const mockRecipe: RecipeResponse = {
   cooking_time_minutes: 15,
   difficulty: 'легко',
   is_favorite: false,
+  is_personal: false,
   ingredients: [
     {
+      id: 1,
       ingredient_id: 10,
       name: 'Томаты',
       category: 'Овощи',
@@ -57,6 +59,7 @@ const mockRecipe: RecipeResponse = {
       is_pantry_essential: false
     },
     {
+      id: 2,
       ingredient_id: 11,
       name: 'Яйца',
       category: 'Молочные продукты',
@@ -75,6 +78,7 @@ const mockMatchItem: RecipeMatchItem = {
   match_percentage: 100,
   total_ingredients: 2,
   available_count: 2,
+  possible_count: 0,
   used_ingredients: mockRecipe.ingredients || [],
   missing_ingredients: [],
   can_cook_now: true
@@ -172,7 +176,6 @@ describe('useRecipeStore', () => {
         unit: 'шт',
         approximateQuantity: null,
         expirationDate: today,
-        isPantryEssential: false,
         synced: 1,
         updatedAt: '2026-11-01'
       }
@@ -181,6 +184,27 @@ describe('useRecipeStore', () => {
     const saving = store.getSavingIngredients(mockRecipe.ingredients)
     expect(saving).toHaveLength(1)
     expect(saving[0].name).toBe('Томаты')
+
+    expect(store.getSavingIngredients([
+      {
+        id: 3,
+        ingredient_id: 11,
+        name: 'Томаты в собственном соку',
+        category: 'Овощи',
+        criticality: 'основной',
+        is_pantry_essential: false
+      }
+    ])).toHaveLength(0)
+    expect(store.getSavingIngredients([
+      {
+        id: 4,
+        ingredient_id: 10,
+        name: 'Помидоры',
+        category: 'Овощи',
+        criticality: 'основной',
+        is_pantry_essential: false
+      }
+    ])).toHaveLength(1)
   })
 
   it('appends recipes when append is true and resets when append is false', async () => {
@@ -246,10 +270,10 @@ describe('useRecipeStore', () => {
     const recipeD: RecipeResponse = { ...mockRecipe, id: 104, title: 'Рецепт 40%' }
 
     store.matchedRecipes = [
-      { ...mockMatchItem, recipe: recipeA, match_percentage: 100 },
-      { ...mockMatchItem, recipe: recipeB, match_percentage: 61 },
-      { ...mockMatchItem, recipe: recipeC, match_percentage: 50 },
-      { ...mockMatchItem, recipe: recipeD, match_percentage: 40 }
+      { ...mockMatchItem, recipe: recipeA, match_percentage: 100, total_ingredients: 10, available_count: 10, possible_count: 0 },
+      { ...mockMatchItem, recipe: recipeB, match_percentage: 61, total_ingredients: 100, available_count: 61, possible_count: 0 },
+      { ...mockMatchItem, recipe: recipeC, match_percentage: 50, total_ingredients: 2, available_count: 1, possible_count: 0 },
+      { ...mockMatchItem, recipe: recipeD, match_percentage: 40, total_ingredients: 10, available_count: 4, possible_count: 0 }
     ]
 
     expect(store.filteredMatchedRecipes).toHaveLength(3)
@@ -257,13 +281,22 @@ describe('useRecipeStore', () => {
   })
 
   it('syncs favorite state across matchedRecipes, allRecipes, and favoriteCatalog', async () => {
-    vi.mocked(recipeApi.addFavoriteApi).mockResolvedValueOnce(undefined as any)
-    vi.mocked(recipeApi.getRecipeByIdApi).mockResolvedValueOnce({ ...mockRecipe, is_favorite: true })
+    vi.mocked(recipeApi.addFavoriteApi).mockResolvedValueOnce(undefined)
+
+    const authStore = useAuthStore()
+    authStore.accessToken = 'test-token'
+    authStore.user = {
+      id: 'u1',
+      email: 'test@example.com',
+      name: 'Test',
+      excludedIngredientIds: [],
+      pantryIngredientIds: [],
+      createdAt: ''
+    }
 
     const store = useRecipeStore()
     store.matchedRecipes = [{ ...mockMatchItem, recipe: { ...mockRecipe, is_favorite: false } }]
     store.allRecipes = [{ ...mockRecipe, is_favorite: false }]
-
     await store.toggleFavorite(1)
 
     expect(store.matchedRecipes[0].recipe.is_favorite).toBe(true)

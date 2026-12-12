@@ -24,6 +24,7 @@ type InventoryListResponse struct {
 type CreateInventoryItemRequest struct {
 	IngredientID        *int32   `json:"ingredient_id"`
 	CustomName          *string  `json:"custom_name"`
+	Category            *string  `json:"category" binding:"omitempty,max=50"`
 	Amount              *float64 `json:"amount"`
 	Unit                *string  `json:"unit"`
 	ApproximateQuantity *string  `json:"approximate_quantity" binding:"omitempty,oneof=few medium much"`
@@ -34,6 +35,7 @@ type CreateInventoryItemRequest struct {
 type UpdateInventoryItemRequest struct {
 	IngredientID        *int32   `json:"ingredient_id"`
 	CustomName          *string  `json:"custom_name"`
+	Category            *string  `json:"category" binding:"omitempty,max=50"`
 	Amount              *float64 `json:"amount"`
 	Unit                *string  `json:"unit"`
 	ApproximateQuantity *string  `json:"approximate_quantity" binding:"omitempty,oneof=few medium much"`

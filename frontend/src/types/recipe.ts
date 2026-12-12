@@ -2,6 +2,7 @@ export type RecipeDifficulty = 'легко' | 'средне' | 'сложно'
 export type IngredientCriticality = 'основной' | 'важный' | 'опциональный'
 
 export interface RecipeIngredientResponse {
+  id: number
   ingredient_id: number
   name: string
   category: string
@@ -22,6 +23,7 @@ export interface RecipeResponse {
   difficulty: RecipeDifficulty | string
   image_url?: string | null
   is_favorite: boolean
+  is_personal: boolean
   ingredients?: RecipeIngredientResponse[]
   created_at: string
   updated_at: string
@@ -36,6 +38,7 @@ export interface RecipeQuery {
   q?: string
   difficulty?: string
   max_time?: number
+  min_time?: number
   limit?: number
   offset?: number
 }
@@ -45,6 +48,7 @@ export interface RecipeMatchItem {
   match_percentage: number
   total_ingredients: number
   available_count: number
+  possible_count: number
   used_ingredients: RecipeIngredientResponse[]
   missing_ingredients: RecipeIngredientResponse[]
   can_cook_now: boolean
@@ -67,4 +71,13 @@ export interface AddFromRecipeResponse {
     unit?: string | null
     is_bought: boolean
   }>
+}
+
+export interface ConfirmedRecipeCandidate {
+  recipe_ingredient_id: number
+  inventory_item_id: string
+}
+
+export interface AddFromRecipeRequest {
+  confirmed?: ConfirmedRecipeCandidate[]
 }

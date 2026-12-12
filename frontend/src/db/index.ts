@@ -1,5 +1,12 @@
-import Dexie, { type EntityTable } from 'dexie'
-import type { CachedFavoriteRecipe, LocalInventoryItem, LocalShoppingItem } from './types'
+import Dexie, { type EntityTable, type Table } from 'dexie'
+import type {
+  CachedFavoriteRecipe,
+  CachedPersonalRecipe,
+  CachedRecipe,
+  LocalInventoryItem,
+  LocalShoppingItem,
+  PendingCookingEvent
+} from './types'
 import type { RecipeResponse } from '@/types/recipe'
 import type { InventoryItemResponse } from '@/types/inventory'
 import type { ShoppingItemResponse } from '@/types/shopping'
@@ -8,6 +15,9 @@ export class WhatCookDatabase extends Dexie {
   inventory!: EntityTable<LocalInventoryItem, 'id'>
   shoppingList!: EntityTable<LocalShoppingItem, 'id'>
   favoriteRecipes!: EntityTable<CachedFavoriteRecipe, 'id'>
+  pendingCookingEvents!: Table<PendingCookingEvent, [string, string]>
+  publicRecipes!: EntityTable<CachedRecipe, 'id'>
+  personalRecipes!: Table<CachedPersonalRecipe, [string, number]>
 
   constructor() {
     super('WhatCookDB')
@@ -19,6 +29,20 @@ export class WhatCookDatabase extends Dexie {
       inventory: '++id, serverId, ingredientId, name, category, expirationDate, synced',
       shoppingList: '++id, serverId, ingredientId, name, category, isBought, synced',
       favoriteRecipes: 'id, updatedAt'
+    })
+    this.version(3).stores({
+      inventory: '++id, serverId, ingredientId, name, category, expirationDate, synced',
+      shoppingList: '++id, serverId, ingredientId, name, category, isBought, synced',
+      favoriteRecipes: 'id, updatedAt',
+      pendingCookingEvents: '[ownerId+clientId], ownerId'
+    })
+    this.version(4).stores({
+      inventory: '++id, serverId, ingredientId, name, category, expirationDate, synced',
+      shoppingList: '++id, serverId, ingredientId, name, category, isBought, synced',
+      favoriteRecipes: 'id, updatedAt',
+      pendingCookingEvents: '[ownerId+clientId], ownerId',
+      publicRecipes: 'id, updatedAt',
+      personalRecipes: '[ownerId+id], ownerId, id, updatedAt'
     })
   }
 }
@@ -32,16 +56,62 @@ export async function getCachedFavoriteRecipes(): Promise<RecipeResponse[]> {
 
 export async function cacheFavoriteRecipes(recipes: RecipeResponse[]): Promise<void> {
   const now = new Date().toISOString()
-  const plain = JSON.parse(JSON.stringify(recipes))
-  await db.transaction("rw", db.favoriteRecipes, async () => {
+  const publicFavorites = JSON.parse(JSON.stringify(recipes.filter((recipe) => recipe.is_favorite && !recipe.is_personal)))
+  await db.transaction('rw', db.favoriteRecipes, async () => {
     await db.favoriteRecipes.clear()
-    await db.favoriteRecipes.bulkPut(plain.map((recipe: RecipeResponse) => ({ id: recipe.id, recipe, updatedAt: now })))
+    await db.favoriteRecipes.bulkPut(publicFavorites.map((recipe: RecipeResponse) => ({
+      id: recipe.id,
+      recipe,
+      updatedAt: now
+    })))
   })
 }
 
 export async function cacheFavoriteRecipe(recipe: RecipeResponse): Promise<void> {
+  if (!recipe.is_favorite || recipe.is_personal) return
   const plain = JSON.parse(JSON.stringify(recipe))
   await db.favoriteRecipes.put({ id: recipe.id, recipe: plain, updatedAt: new Date().toISOString() })
+}
+
+export async function cachePublicRecipe(recipe: RecipeResponse): Promise<void> {
+  if (recipe.is_personal) return
+  const plain = JSON.parse(JSON.stringify(recipe))
+  await db.publicRecipes.put({ id: recipe.id, recipe: plain, updatedAt: new Date().toISOString() })
+}
+
+export async function cachePublicRecipes(recipes: RecipeResponse[]): Promise<void> {
+  const now = new Date().toISOString()
+  const publicRecipes = JSON.parse(JSON.stringify(recipes.filter((recipe) => !recipe.is_personal)))
+  if (publicRecipes.length === 0) return
+  await db.publicRecipes.bulkPut(publicRecipes.map((recipe: RecipeResponse) => ({
+    id: recipe.id,
+    recipe,
+    updatedAt: now
+  })))
+}
+
+export async function getCachedPublicRecipe(id: number): Promise<RecipeResponse | undefined> {
+  return (await db.publicRecipes.get(id))?.recipe
+}
+
+export async function getCachedPublicRecipes(): Promise<RecipeResponse[]> {
+  const entries = await db.publicRecipes.toArray()
+  return entries.map((entry) => entry.recipe)
+}
+
+export async function cachePersonalRecipe(ownerId: string, recipe: RecipeResponse): Promise<void> {
+  if (!recipe.is_personal) return
+  const plain = JSON.parse(JSON.stringify(recipe))
+  await db.personalRecipes.put({ ownerId, id: recipe.id, recipe: plain, updatedAt: new Date().toISOString() })
+}
+
+export async function getCachedPersonalRecipe(ownerId: string, id: number): Promise<RecipeResponse | undefined> {
+  return (await db.personalRecipes.get([ownerId, id]))?.recipe
+}
+
+export async function getCachedPersonalRecipes(ownerId: string): Promise<RecipeResponse[]> {
+  const entries = await db.personalRecipes.where('ownerId').equals(ownerId).toArray()
+  return entries.map((entry) => entry.recipe)
 }
 
 export async function removeCachedFavoriteRecipe(id: number): Promise<void> {
@@ -49,8 +119,44 @@ export async function removeCachedFavoriteRecipe(id: number): Promise<void> {
 }
 
 export async function clearAllLocalData(): Promise<void> {
-  await Promise.all(db.tables.map(table => table.clear()))
+  await Promise.all([
+    db.inventory.clear(),
+    db.shoppingList.clear(),
+    db.favoriteRecipes.clear(),
+    db.personalRecipes.clear()
+  ])
 }
+
+export async function enqueueCookingEvent(event: PendingCookingEvent): Promise<void> {
+  await db.pendingCookingEvents.put(event)
+}
+
+export async function getPendingCookingEvents(ownerId: string): Promise<PendingCookingEvent[]> {
+  return db.pendingCookingEvents.where('ownerId').equals(ownerId).toArray()
+}
+
+export async function removePendingCookingEvent(ownerId: string, clientId: string): Promise<void> {
+  await db.pendingCookingEvents.delete([ownerId, clientId])
+}
+
+export async function getCachedRecipe(id: number, ownerId?: string): Promise<RecipeResponse | undefined> {
+  if (ownerId) {
+    const personal = await getCachedPersonalRecipe(ownerId, id)
+    if (personal) return personal
+  }
+  return getCachedPublicRecipe(id)
+}
+
+export async function cachePersonalRecipes(ownerId: string, recipes: RecipeResponse[]): Promise<void> {
+  const personal = recipes.filter((recipe) => recipe.is_personal)
+  await db.personalRecipes.bulkPut(personal.map((recipe) => ({
+    ownerId,
+    id: recipe.id,
+    recipe: JSON.parse(JSON.stringify(recipe)) as RecipeResponse,
+    updatedAt: new Date().toISOString()
+  })))
+}
+
 
 export async function getCachedFavoriteRecipe(id: number): Promise<RecipeResponse | undefined> {
   return (await db.favoriteRecipes.get(id))?.recipe
@@ -99,6 +205,7 @@ export async function syncServerInventory(
           amount: s.amount,
           unit: s.unit,
           approximateQuantity: s.approximate_quantity,
+          inStock: s.in_stock,
           expirationDate: s.expiration_date,
           synced: 1,
           updatedAt: s.updated_at
@@ -119,8 +226,8 @@ export async function syncServerInventory(
       amount: s.amount,
       unit: s.unit,
       approximateQuantity: s.approximate_quantity,
+      inStock: s.in_stock,
       expirationDate: s.expiration_date,
-      isPantryEssential: false,
       synced: 1,
       updatedAt: s.updated_at
     })

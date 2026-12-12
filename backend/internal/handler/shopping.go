@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"io"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -179,10 +180,12 @@ func (h *ShoppingHandler) Delete(c *gin.Context) {
 // @Produce json
 // @Param id path int true "Recipe ID"
 // @Param servings query int false "Target recipe servings" default(2)
+// @Param request body dto.AddFromRecipeRequest false "Confirmed inventory substitutions"
 // @Success 200 {object} dto.AddFromRecipeResponse
 // @Failure 400 {object} map[string]string
 // @Failure 401 {object} map[string]string
 // @Failure 404 {object} map[string]string
+// @Failure 409 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /api/v1/shopping-list/from-recipe/{id} [post]
 func (h *ShoppingHandler) AddFromRecipe(c *gin.Context) {
@@ -208,10 +211,26 @@ func (h *ShoppingHandler) AddFromRecipe(c *gin.Context) {
 		servings = int32(parsedServings)
 	}
 
-	resp, err := h.shoppingService.AddMissingFromRecipe(c.Request.Context(), userID, int32(recipeID), servings)
+	var request dto.AddFromRecipeRequest
+	if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+
+	resp, err := h.shoppingService.AddMissingFromRecipe(
+		c.Request.Context(),
+		userID,
+		int32(recipeID),
+		servings,
+		request,
+	)
 	if err != nil {
 		if errors.Is(err, service.ErrRecipeNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
+		if errors.Is(err, service.ErrStaleRecipeCandidate) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to add missing ingredients from recipe"})

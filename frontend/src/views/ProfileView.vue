@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notification'
+import { useCookingJournalStore } from '@/stores/cookingJournal'
 import { usePwaStore } from '@/stores/pwa'
 import { useToastStore } from '@/stores/toast'
 import { getIngredientsApi } from '@/api/ingredients'
@@ -31,6 +32,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 const notificationStore = useNotificationStore()
 const pwaStore = usePwaStore()
+const cookingJournal = useCookingJournalStore()
 const toast = useToastStore()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -66,6 +68,19 @@ const filteredIngredients = computed(() => {
       item.category.toLowerCase().includes(q)
   )
 })
+
+function formatCookingCount(count: number): string {
+  const remainder100 = count % 100
+  const remainder10 = count % 10
+  const noun = remainder100 >= 11 && remainder100 <= 14
+    ? 'блюд'
+    : remainder10 === 1
+      ? 'блюдо'
+      : remainder10 >= 2 && remainder10 <= 4
+        ? 'блюда'
+        : 'блюд'
+  return `${count} ${noun}`
+}
 
 function triggerFileInput() {
   fileInputRef.value?.click()
@@ -218,6 +233,10 @@ async function onConfirmLogout() {
 onMounted(() => {
   loadIngredients()
   notificationStore.checkSubscription()
+  if (authStore.isAuthenticated) {
+    void cookingJournal.loadSummary()
+    void cookingJournal.refreshPending()
+  }
 })
 </script>
 
@@ -309,6 +328,39 @@ onMounted(() => {
       </div>
     </div>
 
+    <section class="rounded-2xl bg-white border border-slate-200/80 overflow-hidden">
+      <div class="px-4 py-3.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="text-sm font-bold text-slate-900">История готовки</h2>
+          <p v-if="authStore.isAuthenticated" class="mt-1 text-xs text-slate-500">
+            <template v-if="cookingJournal.summaryCount !== null">
+              С WhatCook вы приготовили {{ formatCookingCount(cookingJournal.summaryCount) }}<template v-if="cookingJournal.mostUsedIngredient"> · чаще всего использовали {{ cookingJournal.mostUsedIngredient }}</template>
+            </template>
+            <template v-else-if="cookingJournal.summaryError">Не удалось загрузить сводку</template>
+            <template v-else>Загружаем сводку…</template>
+          </p>
+          <p v-else class="mt-1 text-xs text-slate-500">Войдите, чтобы сохранять историю готовки</p>
+          <p v-if="authStore.isAuthenticated && cookingJournal.pendingCount" class="mt-1 text-xs text-amber-700">
+            Ожидает синхронизации: {{ cookingJournal.pendingCount }}
+          </p>
+        </div>
+        <RouterLink
+          v-if="authStore.isAuthenticated"
+          to="/profile/history"
+          class="min-h-11 shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+        >
+          История
+          <ChevronRight class="w-4 h-4" />
+        </RouterLink>
+        <RouterLink
+          v-else
+          to="/login"
+          class="min-h-11 shrink-0 inline-flex items-center text-sm font-semibold text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+        >
+          Войти
+        </RouterLink>
+      </div>
+    </section>
     <!-- Dietary Constraints Group -->
     <div class="rounded-3xl bg-white border border-slate-200/80 shadow-xs overflow-hidden divide-y divide-slate-100">
       <div class="px-4 py-3 bg-slate-50/50">

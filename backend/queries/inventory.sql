@@ -11,9 +11,10 @@ SELECT
     i.expiration_date AS expiration_date,
     i.created_at AS created_at,
     i.updated_at AS updated_at,
-    ing.name AS ingredient_name,
-    ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    COALESCE(i.custom_name, ing.name, '') AS ingredient_name,
+    COALESCE(i.category_override, ing.category) AS ingredient_category,
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(i.custom_name, ing.name, '')) AS ingredient_key
 FROM inventory_items i
 LEFT JOIN ingredients ing ON ing.id = i.ingredient_id
 WHERE i.user_id = $1
@@ -34,9 +35,10 @@ SELECT
     i.expiration_date AS expiration_date,
     i.created_at AS created_at,
     i.updated_at AS updated_at,
-    ing.name AS ingredient_name,
-    ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    COALESCE(i.custom_name, ing.name, '') AS ingredient_name,
+    COALESCE(i.category_override, ing.category) AS ingredient_category,
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(i.custom_name, ing.name, '')) AS ingredient_key
 FROM inventory_items i
 LEFT JOIN ingredients ing ON ing.id = i.ingredient_id
 WHERE i.id = $1 AND i.user_id = $2
@@ -51,9 +53,10 @@ INSERT INTO inventory_items (
     unit,
     approximate_quantity,
     in_stock,
-    expiration_date
+    expiration_date,
+    category_override
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
 RETURNING
     id AS id,
@@ -66,7 +69,8 @@ RETURNING
     in_stock AS in_stock,
     expiration_date AS expiration_date,
     created_at AS created_at,
-    updated_at AS updated_at;
+    updated_at AS updated_at,
+    category_override AS category_override;
 
 -- name: UpdateInventoryItem :one
 UPDATE inventory_items
@@ -78,6 +82,7 @@ SET
     approximate_quantity = sqlc.narg('approximate_quantity'),
     in_stock = COALESCE(sqlc.narg('in_stock'), in_stock),
     expiration_date = sqlc.narg('expiration_date'),
+    category_override = COALESCE(sqlc.narg('category_override'), category_override),
     updated_at = NOW()
 WHERE id = sqlc.arg('id') AND user_id = sqlc.arg('user_id')
 RETURNING
@@ -91,7 +96,8 @@ RETURNING
     in_stock AS in_stock,
     expiration_date AS expiration_date,
     created_at AS created_at,
-    updated_at AS updated_at;
+    updated_at AS updated_at,
+    category_override AS category_override;
 
 -- name: DeleteInventoryItem :exec
 DELETE FROM inventory_items

@@ -36,6 +36,17 @@ func NewInventoryService(st store.Querier) InventoryService {
 	return &inventoryService{store: st}
 }
 
+func categoryOverride(value *string) pgtype.Text {
+	if value == nil {
+		return pgtype.Text{}
+	}
+	category := strings.TrimSpace(*value)
+	if category == "" {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: category, Valid: true}
+}
+
 func (s *inventoryService) List(ctx context.Context, userID uuid.UUID) (dto.InventoryListResponse, error) {
 	items, err := s.store.ListInventoryItemsByUserID(ctx, pgtype.UUID{Bytes: userID, Valid: true})
 	if err != nil {
@@ -146,6 +157,7 @@ func (s *inventoryService) Create(ctx context.Context, userID uuid.UUID, req dto
 		ApproximateQuantity: approxQty,
 		InStock:             inStock,
 		ExpirationDate:      expDate,
+		CategoryOverride:    categoryOverride(req.Category),
 	})
 	if err != nil {
 		return nil, err
@@ -240,6 +252,7 @@ func (s *inventoryService) Update(ctx context.Context, userID uuid.UUID, itemID 
 		ApproximateQuantity: approxQty,
 		InStock:             inStock,
 		ExpirationDate:      expDate,
+		CategoryOverride:    categoryOverride(req.Category),
 	})
 	if err != nil {
 		return nil, err
@@ -272,16 +285,14 @@ func mapListRowToDTO(row store.ListInventoryItemsByUserIDRow) dto.InventoryItemR
 		ingredientID = &row.IngredientID.Int32
 	}
 
-	name := "Без названия"
-	if row.IngredientName.Valid && row.IngredientName.String != "" {
-		name = row.IngredientName.String
-	} else if row.CustomName.Valid && row.CustomName.String != "" {
-		name = row.CustomName.String
+	name := strings.TrimSpace(row.IngredientName)
+	if name == "" {
+		name = "Без названия"
 	}
 
-	category := "Другое"
-	if row.IngredientCategory.Valid && row.IngredientCategory.String != "" {
-		category = row.IngredientCategory.String
+	category := strings.TrimSpace(row.IngredientCategory)
+	if category == "" {
+		category = "Другое"
 	}
 
 	var unit *string
@@ -317,16 +328,14 @@ func mapGetRowToDTO(row store.GetInventoryItemByIDAndUserIDRow) dto.InventoryIte
 		ingredientID = &row.IngredientID.Int32
 	}
 
-	name := "Без названия"
-	if row.IngredientName.Valid && row.IngredientName.String != "" {
-		name = row.IngredientName.String
-	} else if row.CustomName.Valid && row.CustomName.String != "" {
-		name = row.CustomName.String
+	name := strings.TrimSpace(row.IngredientName)
+	if name == "" {
+		name = "Без названия"
 	}
 
-	category := "Другое"
-	if row.IngredientCategory.Valid && row.IngredientCategory.String != "" {
-		category = row.IngredientCategory.String
+	category := strings.TrimSpace(row.IngredientCategory)
+	if category == "" {
+		category = "Другое"
 	}
 
 	var unit *string

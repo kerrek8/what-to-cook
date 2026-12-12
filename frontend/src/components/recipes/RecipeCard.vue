@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { Clock, ChefHat, Flame, Heart } from 'lucide-vue-next'
 import type { RecipeResponse, RecipeMatchItem } from '@/types/recipe'
 import { useRecipeStore } from '@/stores/recipe'
-import { getImageUrl } from '@/utils/imageUrl'
+import { useRecipeImage } from '@/composables/useRecipeImage'
 
 const props = defineProps<{
   recipe: RecipeResponse
@@ -14,11 +14,7 @@ const props = defineProps<{
 
 const router = useRouter()
 const recipeStore = useRecipeStore()
-const imageError = ref(false)
-
-watch(() => props.recipe.image_url, () => {
-  imageError.value = false
-})
+const { imageUrl, imageError } = useRecipeImage(toRef(props, 'recipe'))
 
 const difficultyLabel = computed(() => {
   switch (props.recipe.difficulty) {
@@ -52,12 +48,13 @@ const difficultyClass = computed(() => {
   }
 })
 
-type ReadinessTier = 'ready' | 'almost' | 'partial' | 'none'
+type ReadinessTier = 'ready' | 'possible' | 'almost' | 'partial' | 'none'
 const readinessTier = computed<ReadinessTier>(() => {
   if (!props.matchItem) return 'none'
   if (props.matchItem.can_cook_now || props.matchItem.match_percentage === 100) {
     return 'ready'
   }
+  if (props.matchItem.possible_count > 0) return 'possible'
   if (props.matchItem.missing_ingredients?.length === 1 || props.matchItem.match_percentage >= 80) {
     return 'almost'
   }
@@ -65,10 +62,16 @@ const readinessTier = computed<ReadinessTier>(() => {
 })
 
 const missingPreview = computed(() => {
-  if (!props.matchItem || !props.matchItem.missing_ingredients?.length) return null
+  if (
+    !props.matchItem ||
+    props.matchItem.possible_count > 0 ||
+    !props.matchItem.missing_ingredients?.length
+  ) {
+    return null
+  }
   return props.matchItem.missing_ingredients
     .slice(0, 2)
-    .map((m) => m.name)
+    .map((missing) => missing.name)
     .join(', ')
 })
 
@@ -95,14 +98,13 @@ function onFavoriteClick(e: MouseEvent) {
     class="recipe-card"
     :class="{
       'card-ready': readinessTier === 'ready',
-      'card-almost': readinessTier === 'almost'
+      'card-almost': readinessTier === 'almost' || readinessTier === 'possible'
     }"
-    @click="goToDetail"
   >
     <div class="card-media">
       <img
-        v-if="recipe.image_url && !imageError"
-        :src="getImageUrl(recipe.image_url)"
+        v-if="recipe.image_url && imageUrl && !imageError"
+        :src="imageUrl"
         :alt="recipe.title"
         class="card-img"
         loading="lazy"
@@ -129,11 +131,11 @@ function onFavoriteClick(e: MouseEvent) {
 
         <!-- Almost Ready: 1 to buy -->
         <span
-          v-else-if="readinessTier === 'almost'"
+          v-else-if="readinessTier === 'almost' || readinessTier === 'possible'"
           class="backdrop-blur-md bg-amber-950/80 border border-amber-400/40 text-amber-200 font-semibold px-3 py-1 rounded-full text-xs shadow-sm flex items-center gap-1.5"
         >
           <span class="glow-dot bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
-          <span>{{ missingBadgeText }}</span>
+          <span>{{ readinessTier === 'possible' ? 'Есть похожий продукт' : missingBadgeText }}</span>
         </span>
 
         <!-- Partial Match Count -->

@@ -3,7 +3,8 @@ import { ref, computed } from 'vue'
 import { triggerHaptic } from '@/utils/haptics'
 import type { LocalInventoryItem } from '@/db/types'
 import { getFreshnessInfo, formatQuantity } from '@/utils/freshness'
-import { Edit3, Trash2, CloudOff, ChevronRight, Apple, Beef, Milk, Fish, Wheat, Sparkles, CalendarOff, CheckCircle2, Clock3, AlertTriangle } from 'lucide-vue-next'
+import { Edit3, Trash2, CloudOff, ChevronRight, CalendarOff, CheckCircle2, Clock3, AlertTriangle } from 'lucide-vue-next'
+import { getProductCategory } from '@/utils/productCategories'
 
 const props = defineProps<{
   item: LocalInventoryItem
@@ -17,6 +18,7 @@ const emit = defineEmits<{
 const showActions = ref(false)
 
 const freshness = computed(() => getFreshnessInfo(props.item.expirationDate))
+const categoryPresentation = computed(() => getProductCategory(props.item.category))
 const freshnessIcons = {
   none: CalendarOff,
   fresh: CheckCircle2,
@@ -28,16 +30,6 @@ const formattedQuantity = computed(() =>
   formatQuantity(props.item.amount, props.item.unit, props.item.approximateQuantity)
 )
 
-function getCategoryIcon(cat?: string) {
-  if (!cat) return Sparkles
-  const c = cat.toLowerCase()
-  if (c.includes('овощ') || c.includes('фрукт')) return Apple
-  if (c.includes('мясо') || c.includes('птиц')) return Beef
-  if (c.includes('молоч') || c.includes('сыр')) return Milk
-  if (c.includes('рыб') || c.includes('море')) return Fish
-  if (c.includes('бакал') || c.includes('хлеб') || c.includes('круп')) return Wheat
-  return Sparkles
-}
 
 function onCardClick() {
   triggerHaptic('light')
@@ -60,7 +52,7 @@ function handleDelete() {
 </script>
 
 <template>
-  <div class="rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all overflow-hidden mb-2.5">
+  <div class="rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all overflow-hidden mb-2.5" :class="categoryPresentation.rowTintClass">
     <!-- Main Card Body -->
     <div
       role="button"
@@ -73,8 +65,8 @@ function handleDelete() {
     >
       <!-- Category Avatar & Details -->
       <div class="flex items-center gap-3 min-w-0 flex-1">
-        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-100/60 shadow-xs">
-          <component :is="getCategoryIcon(item.category)" class="w-5 h-5 stroke-[2px]" />
+        <div class="w-11 h-11 flex items-center justify-center shrink-0">
+          <component :is="categoryPresentation.icon" :class="['w-5 h-5 stroke-[2px]', categoryPresentation.iconColorClass]" aria-hidden="true" />
         </div>
 
         <div class="flex flex-col min-w-0">
@@ -82,8 +74,8 @@ function handleDelete() {
             {{ item.name }}
           </span>
           <div class="flex items-center gap-1.5 mt-0.5">
-            <span class="text-xs text-stone-500 font-medium">
-              {{ item.category || 'Продукт' }}
+            <span class="text-xs text-slate-600 font-medium">
+              {{ categoryPresentation.label }}
             </span>
             <span v-if="item.synced === 0" class="text-amber-500" title="Сохранено локально">
               <CloudOff class="w-3 h-3" />
@@ -128,7 +120,7 @@ function handleDelete() {
       <div v-if="showActions" class="px-3.5 pb-3 pt-1 border-t border-slate-100/80 bg-slate-50/50 flex gap-2 overflow-hidden">
         <button
           type="button"
-          class="flex-1 py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50 active:scale-98 transition-all"
+          class="flex-1 min-h-11 py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50 active:scale-98 transition-all"
           @click.stop="handleEdit"
         >
           <Edit3 class="w-3.5 h-3.5 text-slate-500" />
@@ -137,7 +129,7 @@ function handleDelete() {
 
         <button
           type="button"
-          class="flex-1 py-2 px-3 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-rose-100 active:scale-98 transition-all"
+          class="flex-1 min-h-11 py-2 px-3 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-rose-100 active:scale-98 transition-all"
           @click.stop="handleDelete"
         >
           <Trash2 class="w-3.5 h-3.5 text-rose-600" />

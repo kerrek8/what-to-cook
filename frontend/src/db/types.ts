@@ -1,3 +1,5 @@
+import type { RecipeResponse } from '@/types/recipe'
+
 export type QuantityLevel = 'few' | 'medium' | 'much'
 
 export interface LocalInventoryItem {
@@ -10,7 +12,7 @@ export interface LocalInventoryItem {
   unit?: string | null
   approximateQuantity?: QuantityLevel | null
   expirationDate?: string | null
-  isPantryEssential: boolean
+  inStock?: boolean
   synced: number
   updatedAt: string
 }
@@ -32,5 +34,25 @@ export interface LocalShoppingItem {
 export interface CachedFavoriteRecipe {
   id: number
   recipe: import('@/types/recipe').RecipeResponse
+  updatedAt: string
+}
+
+export interface PendingCookingEvent {
+  ownerId: string
+  clientId: string
+  recipeId: number
+  completedAt: string
+}
+
+export interface CachedRecipe {
+  id: number
+  recipe: RecipeResponse
+  updatedAt: string
+}
+
+export interface CachedPersonalRecipe {
+  ownerId: string
+  id: number
+  recipe: RecipeResponse
   updatedAt: string
 }

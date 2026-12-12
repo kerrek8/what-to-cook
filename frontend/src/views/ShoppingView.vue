@@ -278,7 +278,7 @@ async function onConfirmTransferItem(data: AddItemData) {
     </div>
 
     <!-- Floating Action Button -->
-    <div class="fixed bottom-20 inset-x-0 max-w-lg mx-auto flex justify-center pointer-events-none z-30 px-4">
+    <div class="fixed bottom-20 inset-x-0 app-frame-width flex justify-center pointer-events-none z-30 px-4">
       <button
         type="button"
         class="pointer-events-auto py-3 px-6 rounded-full bg-emerald-950 text-white text-sm font-bold flex items-center gap-2 shadow-elevated hover:bg-emerald-900 active:scale-95 transition-all"

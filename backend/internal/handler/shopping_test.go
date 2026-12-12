@@ -26,7 +26,7 @@ type mockShoppingService struct {
 	updateFunc              func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, req dto.UpdateShoppingItemRequest) (*dto.ShoppingItemResponse, error)
 	setStatusFunc           func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, isBought bool) (*dto.ShoppingItemResponse, error)
 	deleteFunc              func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID) error
-	addMissingFromRecipeFunc func(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error)
+	addMissingFromRecipeFunc func(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32, req dto.AddFromRecipeRequest) (*dto.AddFromRecipeResponse, error)
 	transferToInventoryFunc func(ctx context.Context, userID uuid.UUID) (*dto.TransferToInventoryResponse, error)
 }
 
@@ -72,9 +72,9 @@ func (m *mockShoppingService) Delete(ctx context.Context, userID uuid.UUID, item
 	return nil
 }
 
-func (m *mockShoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
+func (m *mockShoppingService) AddMissingFromRecipe(ctx context.Context, userID uuid.UUID, recipeID int32, servings int32, req dto.AddFromRecipeRequest) (*dto.AddFromRecipeResponse, error) {
 	if m.addMissingFromRecipeFunc != nil {
-		return m.addMissingFromRecipeFunc(ctx, userID, recipeID, servings)
+		return m.addMissingFromRecipeFunc(ctx, userID, recipeID, servings, req)
 	}
 	return nil, nil
 }
@@ -300,9 +300,10 @@ func TestShoppingHandler_AddFromRecipe_Success(t *testing.T) {
 	recipeID := int32(42)
 
 	mockSvc := &mockShoppingService{
-		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
+		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32, servings int32, req dto.AddFromRecipeRequest) (*dto.AddFromRecipeResponse, error) {
 			assert.Equal(t, userID, uID)
 			assert.Equal(t, int32(6), servings)
+			assert.Empty(t, req.Confirmed)
 			return &dto.AddFromRecipeResponse{
 				RecipeID:   recipeID,
 				AddedCount: 2,
@@ -332,7 +333,7 @@ func TestShoppingHandler_AddFromRecipe_Success(t *testing.T) {
 func TestShoppingHandler_AddFromRecipe_NotFound(t *testing.T) {
 	userID := uuid.New()
 	mockSvc := &mockShoppingService{
-		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32, servings int32) (*dto.AddFromRecipeResponse, error) {
+		addMissingFromRecipeFunc: func(ctx context.Context, uID uuid.UUID, rID int32, servings int32, req dto.AddFromRecipeRequest) (*dto.AddFromRecipeResponse, error) {
 			return nil, service.ErrRecipeNotFound
 		},
 	}
@@ -344,6 +345,47 @@ func TestShoppingHandler_AddFromRecipe_NotFound(t *testing.T) {
 	r.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestShoppingHandler_AddFromRecipe_StaleCandidateConflicts(t *testing.T) {
+	userID := uuid.New()
+	candidateID := uuid.New().String()
+	requestBody, err := json.Marshal(dto.AddFromRecipeRequest{
+		Confirmed: []dto.ConfirmedRecipeCandidate{{
+			RecipeIngredientID: 7,
+			InventoryItemID:    candidateID,
+		}},
+	})
+	require.NoError(t, err)
+
+	mockSvc := &mockShoppingService{
+		addMissingFromRecipeFunc: func(
+			ctx context.Context,
+			gotUserID uuid.UUID,
+			recipeID int32,
+			servings int32,
+			request dto.AddFromRecipeRequest,
+		) (*dto.AddFromRecipeResponse, error) {
+			assert.Equal(t, userID, gotUserID)
+			assert.Equal(t, []dto.ConfirmedRecipeCandidate{{
+				RecipeIngredientID: 7,
+				InventoryItemID:    candidateID,
+			}}, request.Confirmed)
+			return nil, service.ErrStaleRecipeCandidate
+		},
+	}
+	router := setupShoppingTestRouter(mockSvc, userID)
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/shopping-list/from-recipe/42?servings=4",
+		bytes.NewReader(requestBody),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+
+	router.ServeHTTP(response, req)
+
+	assert.Equal(t, http.StatusConflict, response.Code)
 }
 
 func TestShoppingHandler_TransferToInventory_Success(t *testing.T) {

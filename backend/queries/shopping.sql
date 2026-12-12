@@ -9,9 +9,10 @@ SELECT
     s.is_bought AS is_bought,
     s.created_at AS created_at,
     s.updated_at AS updated_at,
-    ing.name AS ingredient_name,
+    COALESCE(s.custom_name, ing.name, '') AS ingredient_name,
     ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(s.custom_name, ing.name, '')) AS ingredient_key
 FROM shopping_list_items s
 LEFT JOIN ingredients ing ON ing.id = s.ingredient_id
 WHERE s.user_id = $1
@@ -30,9 +31,10 @@ SELECT
     s.is_bought AS is_bought,
     s.created_at AS created_at,
     s.updated_at AS updated_at,
-    ing.name AS ingredient_name,
+    COALESCE(s.custom_name, ing.name, '') AS ingredient_name,
     ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(s.custom_name, ing.name, '')) AS ingredient_key
 FROM shopping_list_items s
 LEFT JOIN ingredients ing ON ing.id = s.ingredient_id
 WHERE s.id = $1 AND s.user_id = $2
@@ -140,7 +142,8 @@ RETURNING
     in_stock AS in_stock,
     expiration_date AS expiration_date,
     created_at AS created_at,
-    updated_at AS updated_at;
+    updated_at AS updated_at,
+    category_override AS category_override;
 
 -- name: DeleteBoughtShoppingItemsByUserID :exec
 DELETE FROM shopping_list_items
@@ -159,4 +162,22 @@ SELECT
     s.updated_at AS updated_at
 FROM shopping_list_items s
 WHERE s.user_id = $1 AND s.ingredient_id = $2 AND s.is_bought = FALSE
+LIMIT 1;
+
+-- name: GetShoppingItemByIngredientKeyAndUserID :one
+SELECT
+    s.id AS id,
+    s.user_id AS user_id,
+    s.ingredient_id AS ingredient_id,
+    s.custom_name AS custom_name,
+    s.amount AS amount,
+    s.unit AS unit,
+    s.is_bought AS is_bought,
+    s.created_at AS created_at,
+    s.updated_at AS updated_at
+FROM shopping_list_items s
+LEFT JOIN ingredients ing ON ing.id = s.ingredient_id
+WHERE s.user_id = $1
+  AND s.is_bought = FALSE
+  AND ingredient_name_key(COALESCE(s.custom_name, ing.name, '')) = sqlc.arg('ingredient_key')::text
 LIMIT 1;

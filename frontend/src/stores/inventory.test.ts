@@ -59,7 +59,7 @@ describe('useInventoryStore', () => {
 
     expect(store.items).toHaveLength(1)
     expect(store.items[0].name).toBe('Томаты')
-    expect(store.categories).toContain('Овощи')
+    expect(store.categories).toContain('Овощи и зелень')
   })
 
   it('filters items by search query and category', async () => {
@@ -90,6 +90,17 @@ describe('useInventoryStore', () => {
     expect(store.filteredItems).toHaveLength(1)
     expect(store.filteredItems[0].name).toBe('Курица')
   })
+  it('uses one category chip for legacy and current fruit labels', async () => {
+    const store = useInventoryStore()
+
+    await store.addItem({ name: 'Яблоки', category: 'Фрукты' })
+    await store.addItem({ name: 'Бананы', category: 'Фрукты и ягоды' })
+
+    expect(store.categories).toEqual(['Фрукты и ягоды'])
+    store.activeCategory = 'Фрукты и ягоды'
+    expect(store.filteredItems.map((item) => item.name)).toEqual(['Яблоки', 'Бананы'])
+  })
+
 
   it('deletes an item from local storage and store state', async () => {
     const store = useInventoryStore()

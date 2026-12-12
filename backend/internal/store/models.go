@@ -8,6 +8,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CookingEvent struct {
+	ID          pgtype.UUID        `json:"id"`
+	UserID      pgtype.UUID        `json:"user_id"`
+	ClientID    pgtype.UUID        `json:"client_id"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	RecipeKey   int32              `json:"recipe_key"`
+	RecipeID    pgtype.Int4        `json:"recipe_id"`
+	Title       string             `json:"title"`
+}
+
+type CookingEventIngredient struct {
+	EventID       pgtype.UUID `json:"event_id"`
+	IngredientKey string      `json:"ingredient_key"`
+	Name          string      `json:"name"`
+}
+
 type Ingredient struct {
 	ID                int32              `json:"id"`
 	Name              string             `json:"name"`
@@ -29,6 +45,12 @@ type InventoryItem struct {
 	ExpirationDate      pgtype.Date        `json:"expiration_date"`
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+	CategoryOverride    pgtype.Text        `json:"category_override"`
+}
+
+type PersonalRecipePhoto struct {
+	RecipeID int32  `json:"recipe_id"`
+	Jpeg     []byte `json:"jpeg"`
 }
 
 type PushSubscription struct {
@@ -50,6 +72,7 @@ type Recipe struct {
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	SearchVector       interface{}        `json:"search_vector"`
+	OwnerID            pgtype.UUID        `json:"owner_id"`
 }
 
 type RecipeFavorite struct {
@@ -62,11 +85,12 @@ type RecipeFavorite struct {
 type RecipeIngredient struct {
 	ID           int32          `json:"id"`
 	RecipeID     int32          `json:"recipe_id"`
-	IngredientID int32          `json:"ingredient_id"`
+	IngredientID pgtype.Int4    `json:"ingredient_id"`
 	Amount       pgtype.Numeric `json:"amount"`
 	Unit         pgtype.Text    `json:"unit"`
 	DisplayText  pgtype.Text    `json:"display_text"`
 	Criticality  string         `json:"criticality"`
+	CustomName   pgtype.Text    `json:"custom_name"`
 }
 
 type RecipeStep struct {

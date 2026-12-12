@@ -205,6 +205,35 @@ func OptimizeRecipeImage(raw []byte) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+func OptimizePersonalRecipeImage(raw []byte) ([]byte, error) {
+	if len(raw) == 0 {
+		return nil, errors.New("empty image data")
+	}
+
+	config, format, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("invalid image: %w", err)
+	}
+	if format != "jpeg" && format != "png" && format != "webp" {
+		return nil, errors.New("image must be JPEG, PNG, or WebP")
+	}
+	if config.Width <= 0 || config.Height <= 0 ||
+		uint64(config.Width)*uint64(config.Height) > 24_000_000 {
+		return nil, errors.New("image dimensions exceed limit")
+	}
+
+	source, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("invalid image: %w", err)
+	}
+	optimized := cropAndResizeBilinearSquare(source, 512)
+	var buffer bytes.Buffer
+	if err := jpeg.Encode(&buffer, optimized, &jpeg.Options{Quality: 80}); err != nil {
+		return nil, fmt.Errorf("encode image: %w", err)
+	}
+	return buffer.Bytes(), nil
+}
+
 func resizeBilinearSquare(src image.Image, target int) *image.RGBA {
 	bounds := src.Bounds()
 	srcW := bounds.Dx()

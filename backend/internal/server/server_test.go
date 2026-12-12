@@ -205,14 +205,8 @@ func (m *e2eMockStore) GetRecipeSteps(ctx context.Context, recipeID int32) ([]st
 	}, nil
 }
 
-func (m *e2eMockStore) GetAllRecipeSteps(ctx context.Context) ([]store.GetAllRecipeStepsRow, error) {
-	return []store.GetAllRecipeStepsRow{
-		{RecipeID: 1, StepNumber: 1, Instruction: "1. Нарезать курицу."},
-		{RecipeID: 1, StepNumber: 2, Instruction: "2. Запечь с картофелем."},
-	}, nil
-}
 
-func (m *e2eMockStore) ListAllRecipesForMatch(ctx context.Context) ([]store.Recipe, error) {
+func (m *e2eMockStore) ListAllRecipesForMatch(ctx context.Context, arg store.ListAllRecipesForMatchParams) ([]store.Recipe, error) {
 	var res []store.Recipe
 	for _, r := range m.recipes {
 		res = append(res, r)
@@ -264,6 +258,7 @@ func (m *e2eMockStore) CreateInventoryItem(ctx context.Context, arg store.Create
 		ApproximateQuantity: arg.ApproximateQuantity,
 		InStock:             arg.InStock,
 		ExpirationDate:      arg.ExpirationDate,
+		CategoryOverride:    arg.CategoryOverride,
 		CreatedAt:           pgtype.Timestamptz{Time: time.Now(), Valid: true},
 		UpdatedAt:           pgtype.Timestamptz{Time: time.Now(), Valid: true},
 	}
@@ -277,11 +272,14 @@ func (m *e2eMockStore) GetInventoryItemByIDAndUserID(ctx context.Context, arg st
 	if !ok || it.UserID != arg.UserID {
 		return store.GetInventoryItemByIDAndUserIDRow{}, pgx.ErrNoRows
 	}
-	var ingName, ingCategory, ingUnit pgtype.Text
+	var ingName, ingUnit pgtype.Text
+	category := it.CategoryOverride.String
 	for _, ing := range m.ingredients {
 		if it.IngredientID.Valid && ing.ID == it.IngredientID.Int32 {
 			ingName = pgtype.Text{String: ing.Name, Valid: true}
-			ingCategory = pgtype.Text{String: ing.Category, Valid: true}
+			if !it.CategoryOverride.Valid {
+				category = ing.Category
+			}
 			ingUnit = pgtype.Text{String: ing.DefaultUnit, Valid: true}
 			break
 		}
@@ -298,8 +296,8 @@ func (m *e2eMockStore) GetInventoryItemByIDAndUserID(ctx context.Context, arg st
 		ExpirationDate:        it.ExpirationDate,
 		CreatedAt:             it.CreatedAt,
 		UpdatedAt:             it.UpdatedAt,
-		IngredientName:        ingName,
-		IngredientCategory:    ingCategory,
+		IngredientName:        ingName.String,
+		IngredientCategory:    category,
 		IngredientDefaultUnit: ingUnit,
 	}, nil
 }
@@ -308,11 +306,14 @@ func (m *e2eMockStore) ListInventoryItemsByUserID(ctx context.Context, userID pg
 	var rows []store.ListInventoryItemsByUserIDRow
 	for _, it := range m.inventoryItems {
 		if it.UserID == userID {
-			var ingName, ingCategory, ingUnit pgtype.Text
+			var ingName, ingUnit pgtype.Text
+			category := it.CategoryOverride.String
 			for _, ing := range m.ingredients {
 				if it.IngredientID.Valid && ing.ID == it.IngredientID.Int32 {
 					ingName = pgtype.Text{String: ing.Name, Valid: true}
-					ingCategory = pgtype.Text{String: ing.Category, Valid: true}
+					if !it.CategoryOverride.Valid {
+						category = ing.Category
+					}
 					ingUnit = pgtype.Text{String: ing.DefaultUnit, Valid: true}
 					break
 				}
@@ -329,8 +330,8 @@ func (m *e2eMockStore) ListInventoryItemsByUserID(ctx context.Context, userID pg
 				ExpirationDate:        it.ExpirationDate,
 				CreatedAt:             it.CreatedAt,
 				UpdatedAt:             it.UpdatedAt,
-				IngredientName:        ingName,
-				IngredientCategory:    ingCategory,
+				IngredientName:        ingName.String,
+				IngredientCategory:    category,
 				IngredientDefaultUnit: ingUnit,
 			})
 		}
@@ -362,32 +363,51 @@ func (m *e2eMockStore) GetRecipeByID(ctx context.Context, id int32) (store.Recip
 	return r, nil
 }
 
+func (m *e2eMockStore) GetVisibleRecipeByID(ctx context.Context, arg store.GetVisibleRecipeByIDParams) (store.Recipe, error) {
+	recipe, ok := m.recipes[arg.ID]
+	if !ok || (recipe.OwnerID.Valid && (!arg.UserID.Valid || recipe.OwnerID.Bytes != arg.UserID.Bytes)) {
+		return store.Recipe{}, pgx.ErrNoRows
+	}
+	return recipe, nil
+}
+
 func (m *e2eMockStore) GetRecipeIngredients(ctx context.Context, recipeID int32) ([]store.GetRecipeIngredientsRow, error) {
 	return m.recipeIngredients[recipeID], nil
 }
 
-func (m *e2eMockStore) GetAllRecipeIngredientsWithDetails(ctx context.Context) ([]store.GetAllRecipeIngredientsWithDetailsRow, error) {
-	var rows []store.GetAllRecipeIngredientsWithDetailsRow
-	for _, ings := range m.recipeIngredients {
-		for _, ing := range ings {
-			rows = append(rows, store.GetAllRecipeIngredientsWithDetailsRow{
-				ID:                    ing.ID,
-				RecipeID:              ing.RecipeID,
-				IngredientID:          ing.IngredientID,
-				Amount:                ing.Amount,
-				Unit:                  ing.Unit,
-				DisplayText:           ing.DisplayText,
-				Criticality:           ing.Criticality,
-				IngredientName:        ing.IngredientName,
-				IngredientCategory:    ing.IngredientCategory,
-				IngredientDefaultUnit: ing.IngredientDefaultUnit,
-				IsPantryEssential:     ing.IsPantryEssential,
+func (m *e2eMockStore) GetRecipeIngredientsForRecipeIDs(ctx context.Context, recipeIDs []int32) ([]store.GetRecipeIngredientsForRecipeIDsRow, error) {
+	rows := make([]store.GetRecipeIngredientsForRecipeIDsRow, 0)
+	for _, recipeID := range recipeIDs {
+		for _, ingredient := range m.recipeIngredients[recipeID] {
+			rows = append(rows, store.GetRecipeIngredientsForRecipeIDsRow{
+				ID: ingredient.ID, RecipeID: ingredient.RecipeID,
+				IngredientID: ingredient.IngredientID, Amount: ingredient.Amount,
+				Unit: ingredient.Unit, DisplayText: ingredient.DisplayText,
+				Criticality: ingredient.Criticality, IngredientName: ingredient.IngredientName,
+				IngredientKey: ingredient.IngredientKey, IngredientCategory: ingredient.IngredientCategory,
+				IngredientDefaultUnit: ingredient.IngredientDefaultUnit,
+				IsPantryEssential:     ingredient.IsPantryEssential,
 			})
 		}
 	}
 	return rows, nil
 }
 
+func (m *e2eMockStore) GetRecipeStepsForRecipeIDs(ctx context.Context, recipeIDs []int32) ([]store.GetRecipeStepsForRecipeIDsRow, error) {
+	rows := make([]store.GetRecipeStepsForRecipeIDsRow, 0)
+	for _, recipeID := range recipeIDs {
+		steps, err := m.GetRecipeSteps(ctx, recipeID)
+		if err != nil {
+			return nil, err
+		}
+		for _, step := range steps {
+			rows = append(rows, store.GetRecipeStepsForRecipeIDsRow{
+				RecipeID: recipeID, StepNumber: step.StepNumber, Instruction: step.Instruction,
+			})
+		}
+	}
+	return rows, nil
+}
 
 
 func (m *e2eMockStore) ListUserFavoriteRecipeIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error) {
@@ -461,7 +481,7 @@ func (m *e2eMockStore) GetShoppingItemByIDAndUserID(ctx context.Context, arg sto
 		IsBought:              it.IsBought,
 		CreatedAt:             it.CreatedAt,
 		UpdatedAt:             it.UpdatedAt,
-		IngredientName:        ingName,
+		IngredientName:        ingName.String,
 		IngredientCategory:    ingCategory,
 		IngredientDefaultUnit: ingUnit,
 	}, nil
@@ -473,6 +493,10 @@ func (m *e2eMockStore) GetShoppingItemByIngredientAndUserID(ctx context.Context,
 			return it, nil
 		}
 	}
+	return store.ShoppingListItem{}, pgx.ErrNoRows
+}
+func (m *e2eMockStore) GetShoppingItemByIngredientKeyAndUserID(ctx context.Context, arg store.GetShoppingItemByIngredientKeyAndUserIDParams) (store.ShoppingListItem, error) {
+	// This journey starts with an empty shopping list, so no ingredient-key match exists.
 	return store.ShoppingListItem{}, pgx.ErrNoRows
 }
 
@@ -499,7 +523,7 @@ func (m *e2eMockStore) ListShoppingItemsByUserID(ctx context.Context, userID pgt
 				IsBought:              it.IsBought,
 				CreatedAt:             it.CreatedAt,
 				UpdatedAt:             it.UpdatedAt,
-				IngredientName:        ingName,
+				IngredientName:        ingName.String,
 				IngredientCategory:    ingCategory,
 				IngredientDefaultUnit: ingUnit,
 			})

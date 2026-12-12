@@ -27,6 +27,8 @@ type mockShoppingQuerier struct {
 	getRecipeIngredientsFunc      func(ctx context.Context, recipeID int32) ([]store.GetRecipeIngredientsRow, error)
 	listInventoryFunc             func(ctx context.Context, userID pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error)
 	getShoppingByIngredientFunc   func(ctx context.Context, arg store.GetShoppingItemByIngredientAndUserIDParams) (store.ShoppingListItem, error)
+	getShoppingByKeyFunc          func(ctx context.Context, arg store.GetShoppingItemByIngredientKeyAndUserIDParams) (store.ShoppingListItem, error)
+	getInventoryByIDFunc          func(ctx context.Context, arg store.GetInventoryItemByIDAndUserIDParams) (store.GetInventoryItemByIDAndUserIDRow, error)
 	transferBoughtItemsFunc       func(ctx context.Context, userID pgtype.UUID) ([]store.InventoryItem, error)
 	deleteBoughtShoppingItemsFunc func(ctx context.Context, userID pgtype.UUID) error
 	getIngByNameFunc              func(ctx context.Context, name string) (store.Ingredient, error)
@@ -101,6 +103,10 @@ func (m *mockShoppingQuerier) GetRecipeByID(ctx context.Context, id int32) (stor
 	return store.Recipe{}, pgx.ErrNoRows
 }
 
+func (m *mockShoppingQuerier) GetVisibleRecipeByID(ctx context.Context, arg store.GetVisibleRecipeByIDParams) (store.Recipe, error) {
+	return m.GetRecipeByID(ctx, arg.ID)
+}
+
 func (m *mockShoppingQuerier) GetRecipeIngredients(ctx context.Context, recipeID int32) ([]store.GetRecipeIngredientsRow, error) {
 	if m.getRecipeIngredientsFunc != nil {
 		return m.getRecipeIngredientsFunc(ctx, recipeID)
@@ -120,6 +126,32 @@ func (m *mockShoppingQuerier) GetShoppingItemByIngredientAndUserID(ctx context.C
 		return m.getShoppingByIngredientFunc(ctx, arg)
 	}
 	return store.ShoppingListItem{}, pgx.ErrNoRows
+}
+
+func (m *mockShoppingQuerier) GetShoppingItemByIngredientKeyAndUserID(ctx context.Context, arg store.GetShoppingItemByIngredientKeyAndUserIDParams) (store.ShoppingListItem, error) {
+	if m.getShoppingByKeyFunc != nil {
+		return m.getShoppingByKeyFunc(ctx, arg)
+	}
+	return store.ShoppingListItem{}, pgx.ErrNoRows
+}
+
+func (m *mockShoppingQuerier) GetInventoryItemByIDAndUserID(ctx context.Context, arg store.GetInventoryItemByIDAndUserIDParams) (store.GetInventoryItemByIDAndUserIDRow, error) {
+	if m.getInventoryByIDFunc != nil {
+		return m.getInventoryByIDFunc(ctx, arg)
+	}
+	return store.GetInventoryItemByIDAndUserIDRow{}, pgx.ErrNoRows
+}
+
+func (m *mockShoppingQuerier) GetUserByID(ctx context.Context, userID pgtype.UUID) (store.User, error) {
+	return store.User{ID: userID}, nil
+}
+
+func (m *mockShoppingQuerier) ListUserExcludedIngredientIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error) {
+	return nil, nil
+}
+
+func (m *mockShoppingQuerier) ListUserPantryIngredientIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error) {
+	return nil, nil
 }
 
 func (m *mockShoppingQuerier) TransferBoughtItemsToInventory(ctx context.Context, userID pgtype.UUID) ([]store.InventoryItem, error) {
@@ -148,7 +180,7 @@ func TestShoppingService_List(t *testing.T) {
 					ID:             pgtype.UUID{Bytes: itemID, Valid: true},
 					UserID:         userID,
 					IngredientID:   pgtype.Int4{Int32: 10, Valid: true},
-					IngredientName: pgtype.Text{String: "Молоко", Valid: true},
+					IngredientName: "Молоко",
 					IsBought:       false,
 					CreatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
 					UpdatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
@@ -179,7 +211,7 @@ func TestShoppingService_GetByID_Success(t *testing.T) {
 				ID:             arg.ID,
 				UserID:         arg.UserID,
 				IngredientID:   pgtype.Int4{Int32: 5, Valid: true},
-				IngredientName: pgtype.Text{String: "Томаты", Valid: true},
+				IngredientName: "Томаты",
 				IsBought:       true,
 			}, nil
 		},
@@ -227,7 +259,7 @@ func TestShoppingService_Create_Success(t *testing.T) {
 				ID:             pgtype.UUID{Bytes: itemID, Valid: true},
 				UserID:         arg.UserID,
 				IngredientID:   pgtype.Int4{Int32: ingID, Valid: true},
-				IngredientName: pgtype.Text{String: "Сыр Чеддер", Valid: true},
+				IngredientName: "Сыр Чеддер",
 				Unit:           pgtype.Text{String: unit, Valid: true},
 			}, nil
 		},
@@ -280,7 +312,7 @@ func TestShoppingService_Create_CustomIngredient_AutoCreated(t *testing.T) {
 				ID:             pgtype.UUID{Bytes: itemID, Valid: true},
 				UserID:         arg.UserID,
 				IngredientID:   pgtype.Int4{Int32: 55, Valid: true},
-				IngredientName: pgtype.Text{String: "кинза свежая", Valid: true},
+				IngredientName: "кинза свежая",
 				CustomName:     pgtype.Text{String: customName, Valid: true},
 			}, nil
 		},
@@ -322,7 +354,7 @@ func TestShoppingService_Update_Success(t *testing.T) {
 			return store.GetShoppingItemByIDAndUserIDRow{
 				ID:             arg.ID,
 				UserID:         arg.UserID,
-				IngredientName: pgtype.Text{String: "Яблоки", Valid: true},
+				IngredientName: "Яблоки",
 				IsBought:       isBought,
 			}, nil
 		},
@@ -356,7 +388,7 @@ func TestShoppingService_SetStatus(t *testing.T) {
 			return store.GetShoppingItemByIDAndUserIDRow{
 				ID:             arg.ID,
 				UserID:         arg.UserID,
-				IngredientName: pgtype.Text{String: "Хлеб", Valid: true},
+				IngredientName: "Хлеб",
 				IsBought:       true,
 			}, nil
 		},
@@ -404,7 +436,7 @@ func TestShoppingService_Delete_NotFound(t *testing.T) {
 }
 
 func TestShoppingService_AddMissingFromRecipe(t *testing.T) {
-	uid := uuid.New()
+	userID := uuid.New()
 	recipeID := int32(101)
 	var baseAmount pgtype.Numeric
 	require.NoError(t, baseAmount.Scan("2"))
@@ -415,45 +447,24 @@ func TestShoppingService_AddMissingFromRecipe(t *testing.T) {
 			assert.Equal(t, recipeID, id)
 			return store.Recipe{ID: id, Title: "Паста Карбонара"}, nil
 		},
-		getRecipeIngredientsFunc: func(ctx context.Context, rID int32) ([]store.GetRecipeIngredientsRow, error) {
+		getRecipeIngredientsFunc: func(ctx context.Context, gotRecipeID int32) ([]store.GetRecipeIngredientsRow, error) {
 			return []store.GetRecipeIngredientsRow{
-				{
-					IngredientID:      1,
-					IngredientName:    "Соль",
-					IsPantryEssential: true,
-				},
-				{
-					IngredientID:      2,
-					IngredientName:    "Спагетти",
-					IsPantryEssential: false,
-				},
-				{
-					Amount:            baseAmount,
-					IngredientID:      3,
-					IngredientName:    "Бекон",
-					IsPantryEssential: false,
-				},
-				{
-					IngredientID:      4,
-					IngredientName:    "Пармезан",
-					IsPantryEssential: false,
-				},
+				{ID: 1, IngredientID: 1, IngredientName: "Соль", IngredientKey: "сол", IsPantryEssential: true},
+				{ID: 2, IngredientID: 2, IngredientName: "Спагетти", IngredientKey: "спагетти"},
+				{ID: 3, IngredientID: 3, IngredientName: "Бекон", IngredientKey: "бекон", Amount: baseAmount},
+				{ID: 4, IngredientID: 4, IngredientName: "Пармезан", IngredientKey: "пармезан"},
 			}, nil
 		},
-		listInventoryFunc: func(ctx context.Context, uID pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error) {
-			return []store.ListInventoryItemsByUserIDRow{
-				{
-					IngredientID: pgtype.Int4{Int32: 2, Valid: true},
-					InStock:      true,
-				},
-			}, nil
+		listInventoryFunc: func(ctx context.Context, gotUserID pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error) {
+			return []store.ListInventoryItemsByUserIDRow{{
+				IngredientName: "Спагетти",
+				IngredientKey:  "спагетти",
+				InStock:        true,
+			}}, nil
 		},
-		getShoppingByIngredientFunc: func(ctx context.Context, arg store.GetShoppingItemByIngredientAndUserIDParams) (store.ShoppingListItem, error) {
-			if arg.IngredientID.Int32 == 4 {
-				return store.ShoppingListItem{
-					ID:       pgtype.UUID{Bytes: uuid.New(), Valid: true},
-					IsBought: false,
-				}, nil
+		getShoppingByKeyFunc: func(ctx context.Context, arg store.GetShoppingItemByIngredientKeyAndUserIDParams) (store.ShoppingListItem, error) {
+			if arg.IngredientKey == "пармезан" {
+				return store.ShoppingListItem{ID: pgtype.UUID{Bytes: uuid.New(), Valid: true}}, nil
 			}
 			return store.ShoppingListItem{}, pgx.ErrNoRows
 		},
@@ -463,29 +474,105 @@ func TestShoppingService_AddMissingFromRecipe(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, float64(6), scaledAmount.Float64)
 			createdCount++
-			return store.ShoppingListItem{
-				ID: pgtype.UUID{Bytes: uuid.New(), Valid: true},
-			}, nil
+			return store.ShoppingListItem{ID: pgtype.UUID{Bytes: uuid.New(), Valid: true}}, nil
 		},
 		getFunc: func(ctx context.Context, arg store.GetShoppingItemByIDAndUserIDParams) (store.GetShoppingItemByIDAndUserIDRow, error) {
 			return store.GetShoppingItemByIDAndUserIDRow{
 				ID:             arg.ID,
 				UserID:         arg.UserID,
 				IngredientID:   pgtype.Int4{Int32: 3, Valid: true},
-				IngredientName: pgtype.Text{String: "Бекон", Valid: true},
+				IngredientName: "Бекон",
 			}, nil
 		},
 	}
 
-	svc := service.NewShoppingService(mockStore)
-	res, err := svc.AddMissingFromRecipe(context.Background(), uid, recipeID, 6)
-
+	result, err := service.NewShoppingService(mockStore).AddMissingFromRecipe(
+		context.Background(),
+		userID,
+		recipeID,
+		6,
+		dto.AddFromRecipeRequest{},
+	)
 	require.NoError(t, err)
-	assert.Equal(t, recipeID, res.RecipeID)
-	assert.Equal(t, 1, res.AddedCount)
+	assert.Equal(t, recipeID, result.RecipeID)
+	assert.Equal(t, 1, result.AddedCount)
 	assert.Equal(t, 1, createdCount)
-	assert.Len(t, res.Items, 1)
-	assert.Equal(t, "Бекон", res.Items[0].Name)
+	assert.Len(t, result.Items, 1)
+	assert.Equal(t, "Бекон", result.Items[0].Name)
+}
+
+func TestShoppingService_AddMissingFromRecipe_ValidatesConfirmedCandidatesBeforeWrites(t *testing.T) {
+	for _, testCase := range []struct {
+		name      string
+		inStock   bool
+		wantErr   error
+		wantAdded int
+	}{
+		{name: "confirmed possible product", inStock: true, wantAdded: 0},
+		{name: "candidate went out of stock", inStock: false, wantErr: service.ErrStaleRecipeCandidate},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			userID := uuid.New()
+			candidateID := uuid.New()
+			createdCount := 0
+			candidate := store.ListInventoryItemsByUserIDRow{
+				ID:             pgtype.UUID{Bytes: candidateID, Valid: true},
+				IngredientName: "Яйца",
+				IngredientKey:  "яйц",
+				InStock:        testCase.inStock,
+			}
+			mockStore := &mockShoppingQuerier{
+				getRecipeFunc: func(ctx context.Context, id int32) (store.Recipe, error) {
+					return store.Recipe{ID: id, Title: "Омлет"}, nil
+				},
+				getRecipeIngredientsFunc: func(ctx context.Context, recipeID int32) ([]store.GetRecipeIngredientsRow, error) {
+					return []store.GetRecipeIngredientsRow{{
+						ID:             41,
+						IngredientID:   51,
+						IngredientName: "Яйца куриные",
+						IngredientKey:  "курин\x1fяйц",
+					}}, nil
+				},
+				listInventoryFunc: func(ctx context.Context, gotUserID pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error) {
+					return []store.ListInventoryItemsByUserIDRow{candidate}, nil
+				},
+				getInventoryByIDFunc: func(ctx context.Context, arg store.GetInventoryItemByIDAndUserIDParams) (store.GetInventoryItemByIDAndUserIDRow, error) {
+					return store.GetInventoryItemByIDAndUserIDRow{
+						ID:             arg.ID,
+						UserID:         arg.UserID,
+						IngredientName: candidate.IngredientName,
+						IngredientKey:  candidate.IngredientKey,
+						InStock:        testCase.inStock,
+					}, nil
+				},
+				createFunc: func(ctx context.Context, arg store.CreateShoppingItemParams) (store.ShoppingListItem, error) {
+					createdCount++
+					return store.ShoppingListItem{}, nil
+				},
+			}
+			request := dto.AddFromRecipeRequest{Confirmed: []dto.ConfirmedRecipeCandidate{{
+				RecipeIngredientID: 41,
+				InventoryItemID:    candidateID.String(),
+			}}}
+
+			result, err := service.NewShoppingService(mockStore).AddMissingFromRecipe(
+				context.Background(),
+				userID,
+				51,
+				2,
+				request,
+			)
+
+			if testCase.wantErr != nil {
+				require.ErrorIs(t, err, testCase.wantErr)
+				assert.Nil(t, result)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, testCase.wantAdded, result.AddedCount)
+			}
+			assert.Zero(t, createdCount)
+		})
+	}
 }
 
 func TestShoppingService_TransferToInventory(t *testing.T) {

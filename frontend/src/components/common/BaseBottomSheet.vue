@@ -140,7 +140,7 @@ onUnmounted(() => {
     >
       <div
         v-if="show"
-        class="fixed inset-x-0 bottom-0 z-50 max-w-lg mx-auto bg-white rounded-t-3xl shadow-elevated overflow-hidden max-h-[90vh] flex flex-col safe-area-bottom will-change-transform"
+        class="fixed inset-x-0 bottom-0 z-50 app-frame-width bg-white rounded-t-3xl shadow-elevated overflow-hidden max-h-[90vh] flex flex-col safe-area-bottom will-change-transform"
         :style="dragOffsetY > 0 ? { transform: `translateY(${dragOffsetY}px)`, transition: isDragging ? 'none' : 'transform 0.2s ease-out' } : undefined"
         role="dialog"
         aria-modal="true"
@@ -157,7 +157,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Header -->
-        <div v-if="title || $slots.header || showClose" class="px-5 py-3 flex items-center justify-between border-b border-slate-100">
+        <div v-if="title || $slots.header || showClose" class="px-4 py-3 flex items-center justify-between border-b border-slate-100">
           <slot name="header">
             <h2 class="text-lg font-bold text-slate-900">{{ title }}</h2>
           </slot>
@@ -173,12 +173,12 @@ onUnmounted(() => {
         </div>
 
         <!-- Content -->
-        <div class="px-5 py-4 overflow-y-auto flex-1">
+        <div class="px-4 py-4 overflow-y-auto flex-1">
           <slot />
         </div>
 
         <!-- Footer -->
-        <div v-if="$slots.footer" class="px-5 py-3 border-t border-slate-100 bg-slate-50/50">
+        <div v-if="$slots.footer" class="px-4 py-3 border-t border-slate-100 bg-slate-50/50">
           <slot name="footer" />
         </div>
       </div>

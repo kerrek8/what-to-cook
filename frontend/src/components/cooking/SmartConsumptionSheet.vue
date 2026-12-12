@@ -3,10 +3,12 @@ import { ref, computed } from 'vue'
 import BaseBottomSheet from '@/components/common/BaseBottomSheet.vue'
 import { useInventoryStore } from '@/stores/inventory'
 import type { RecipeIngredientResponse } from '@/types/recipe'
+import { useRecipeStore } from '@/stores/recipe'
 import { Check, CheckSquare, Square, UtensilsCrossed } from 'lucide-vue-next'
-
+import { sameIngredientIdentity } from '@/utils/ingredientIdentity'
 const props = defineProps<{
   isOpen: boolean
+  recipeId: number
   recipeTitle?: string
   ingredients: RecipeIngredientResponse[]
 }>()
@@ -17,8 +19,8 @@ const emit = defineEmits<{
 }>()
 
 const inventoryStore = useInventoryStore()
+const recipeStore = useRecipeStore()
 
-// Match recipe ingredients with inventory items
 interface MatchedItem {
   recipeIngredient: RecipeIngredientResponse
   inventoryItemId: number
@@ -26,33 +28,58 @@ interface MatchedItem {
   currentAmount: number | null
   recipeAmount: number | null
   unit: string | null
-  selected: boolean
+  isPossibleMatch: boolean
 }
 
 const matchedItems = computed<MatchedItem[]>(() => {
   const list: MatchedItem[] = []
-  for (const ring of props.ingredients) {
-    const found = inventoryStore.items.find((inv) => {
-      if (inv.ingredientId && ring.ingredient_id && inv.ingredientId === ring.ingredient_id) {
-        return true
-      }
-      return inv.name.trim().toLowerCase() === ring.name.trim().toLowerCase()
-    })
+  const usedInventoryIds = new Set<number>()
+  for (const recipeIngredient of props.ingredients) {
+    const exact = inventoryStore.items.find(
+      (item) =>
+        item.id !== undefined &&
+        item.inStock !== false &&
+        !usedInventoryIds.has(item.id) &&
+        sameIngredientIdentity(
+          recipeIngredient.ingredient_id,
+          recipeIngredient.name,
+          item.ingredientId,
+          item.name
+        )
+    )
+    const possible =
+      exact || recipeIngredient.is_pantry_essential
+        ? null
+        : recipeStore.selectedCookCandidate(props.recipeId, recipeIngredient.id)
+    const found = exact ?? possible
+    if (!found || found.id === undefined || usedInventoryIds.has(found.id)) continue
 
-    if (found && found.id !== undefined) {
-      list.push({
-        recipeIngredient: ring,
-        inventoryItemId: found.id,
-        inventoryName: found.name,
-        currentAmount: found.amount ?? null,
-        recipeAmount: ring.amount ?? null,
-        unit: ring.unit || found.unit || null,
-        selected: true
-      })
+    const recipeUnit = recipeIngredient.unit?.trim().toLocaleLowerCase('ru-RU')
+    const inventoryUnit = found.unit?.trim().toLocaleLowerCase('ru-RU')
+    if (
+      recipeIngredient.amount != null &&
+      found.amount != null &&
+      recipeUnit &&
+      inventoryUnit &&
+      recipeUnit !== inventoryUnit
+    ) {
+      continue
     }
+
+    usedInventoryIds.add(found.id)
+    list.push({
+      recipeIngredient,
+      inventoryItemId: found.id,
+      inventoryName: found.name,
+      currentAmount: found.amount ?? null,
+      recipeAmount: recipeIngredient.amount ?? null,
+      unit: recipeIngredient.unit || found.unit || null,
+      isPossibleMatch: exact == null
+    })
   }
   return list
 })
+
 
 const selectedItems = ref<Record<number, boolean>>({})
 
@@ -107,7 +134,6 @@ async function applyConsumption() {
     :show="isOpen"
     title="Списать продукты"
     @close="emit('close')"
-    @update:show="(val) => !val && emit('close')"
   >
     <div class="space-y-4">
       <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-surface-container border border-border/60">
@@ -125,7 +151,7 @@ async function applyConsumption() {
       </div>
 
       <div v-if="matchedItems.length === 0" class="text-center py-6 text-text-muted text-sm">
-        В вашем холодильнике не найдено совпадающих ингредиентов для автосписания.
+        Не найдено продуктов, которые можно безопасно списать.
       </div>
 
       <div v-else class="space-y-2 max-h-[45vh] overflow-y-auto pr-1">
@@ -149,6 +175,9 @@ async function applyConsumption() {
             <div class="min-w-0">
               <span class="text-sm font-medium text-text block truncate">
                 {{ item.inventoryName }}
+              </span>
+              <span v-if="item.isPossibleMatch" class="text-xs font-medium text-amber-700 block">
+                Похожий продукт выбран вручную
               </span>
               <span class="text-xs text-text-muted block">
                 Списать: {{ item.recipeAmount ? `${item.recipeAmount} ${item.unit || ''}` : 'всё' }}

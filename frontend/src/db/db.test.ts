@@ -26,7 +26,6 @@ describe('IndexedDB Dexie store', () => {
       unit: 'л',
       approximateQuantity: null,
       expirationDate: '2026-11-05',
-      isPantryEssential: false,
       synced: 0,
       updatedAt: new Date().toISOString()
     })
@@ -45,7 +44,6 @@ describe('IndexedDB Dexie store', () => {
       amount: 10,
       unit: 'шт',
       approximateQuantity: 'much',
-      isPantryEssential: false,
       synced: 1,
       updatedAt: new Date().toISOString()
     })

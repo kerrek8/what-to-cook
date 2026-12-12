@@ -20,9 +20,10 @@ INSERT INTO inventory_items (
     unit,
     approximate_quantity,
     in_stock,
-    expiration_date
+    expiration_date,
+    category_override
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
 RETURNING
     id AS id,
@@ -35,7 +36,8 @@ RETURNING
     in_stock AS in_stock,
     expiration_date AS expiration_date,
     created_at AS created_at,
-    updated_at AS updated_at
+    updated_at AS updated_at,
+    category_override AS category_override
 `
 
 type CreateInventoryItemParams struct {
@@ -47,6 +49,7 @@ type CreateInventoryItemParams struct {
 	ApproximateQuantity pgtype.Text    `json:"approximate_quantity"`
 	InStock             bool           `json:"in_stock"`
 	ExpirationDate      pgtype.Date    `json:"expiration_date"`
+	CategoryOverride    pgtype.Text    `json:"category_override"`
 }
 
 func (q *Queries) CreateInventoryItem(ctx context.Context, arg CreateInventoryItemParams) (InventoryItem, error) {
@@ -59,6 +62,7 @@ func (q *Queries) CreateInventoryItem(ctx context.Context, arg CreateInventoryIt
 		arg.ApproximateQuantity,
 		arg.InStock,
 		arg.ExpirationDate,
+		arg.CategoryOverride,
 	)
 	var i InventoryItem
 	err := row.Scan(
@@ -73,6 +77,7 @@ func (q *Queries) CreateInventoryItem(ctx context.Context, arg CreateInventoryIt
 		&i.ExpirationDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CategoryOverride,
 	)
 	return i, err
 }
@@ -105,9 +110,10 @@ SELECT
     i.expiration_date AS expiration_date,
     i.created_at AS created_at,
     i.updated_at AS updated_at,
-    ing.name AS ingredient_name,
-    ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    COALESCE(i.custom_name, ing.name, '') AS ingredient_name,
+    COALESCE(i.category_override, ing.category) AS ingredient_category,
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(i.custom_name, ing.name, '')) AS ingredient_key
 FROM inventory_items i
 LEFT JOIN ingredients ing ON ing.id = i.ingredient_id
 WHERE i.id = $1 AND i.user_id = $2
@@ -131,9 +137,10 @@ type GetInventoryItemByIDAndUserIDRow struct {
 	ExpirationDate        pgtype.Date        `json:"expiration_date"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
-	IngredientName        pgtype.Text        `json:"ingredient_name"`
-	IngredientCategory    pgtype.Text        `json:"ingredient_category"`
+	IngredientName        string             `json:"ingredient_name"`
+	IngredientCategory    string             `json:"ingredient_category"`
 	IngredientDefaultUnit pgtype.Text        `json:"ingredient_default_unit"`
+	IngredientKey         string             `json:"ingredient_key"`
 }
 
 func (q *Queries) GetInventoryItemByIDAndUserID(ctx context.Context, arg GetInventoryItemByIDAndUserIDParams) (GetInventoryItemByIDAndUserIDRow, error) {
@@ -154,6 +161,7 @@ func (q *Queries) GetInventoryItemByIDAndUserID(ctx context.Context, arg GetInve
 		&i.IngredientName,
 		&i.IngredientCategory,
 		&i.IngredientDefaultUnit,
+		&i.IngredientKey,
 	)
 	return i, err
 }
@@ -171,9 +179,10 @@ SELECT
     i.expiration_date AS expiration_date,
     i.created_at AS created_at,
     i.updated_at AS updated_at,
-    ing.name AS ingredient_name,
-    ing.category AS ingredient_category,
-    ing.default_unit AS ingredient_default_unit
+    COALESCE(i.custom_name, ing.name, '') AS ingredient_name,
+    COALESCE(i.category_override, ing.category) AS ingredient_category,
+    ing.default_unit AS ingredient_default_unit,
+    ingredient_name_key(COALESCE(i.custom_name, ing.name, '')) AS ingredient_key
 FROM inventory_items i
 LEFT JOIN ingredients ing ON ing.id = i.ingredient_id
 WHERE i.user_id = $1
@@ -194,9 +203,10 @@ type ListInventoryItemsByUserIDRow struct {
 	ExpirationDate        pgtype.Date        `json:"expiration_date"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
-	IngredientName        pgtype.Text        `json:"ingredient_name"`
-	IngredientCategory    pgtype.Text        `json:"ingredient_category"`
+	IngredientName        string             `json:"ingredient_name"`
+	IngredientCategory    string             `json:"ingredient_category"`
 	IngredientDefaultUnit pgtype.Text        `json:"ingredient_default_unit"`
+	IngredientKey         string             `json:"ingredient_key"`
 }
 
 func (q *Queries) ListInventoryItemsByUserID(ctx context.Context, userID pgtype.UUID) ([]ListInventoryItemsByUserIDRow, error) {
@@ -223,6 +233,7 @@ func (q *Queries) ListInventoryItemsByUserID(ctx context.Context, userID pgtype.
 			&i.IngredientName,
 			&i.IngredientCategory,
 			&i.IngredientDefaultUnit,
+			&i.IngredientKey,
 		); err != nil {
 			return nil, err
 		}
@@ -244,8 +255,9 @@ SET
     approximate_quantity = $5,
     in_stock = COALESCE($6, in_stock),
     expiration_date = $7,
+    category_override = COALESCE($8, category_override),
     updated_at = NOW()
-WHERE id = $8 AND user_id = $9
+WHERE id = $9 AND user_id = $10
 RETURNING
     id AS id,
     user_id AS user_id,
@@ -257,7 +269,8 @@ RETURNING
     in_stock AS in_stock,
     expiration_date AS expiration_date,
     created_at AS created_at,
-    updated_at AS updated_at
+    updated_at AS updated_at,
+    category_override AS category_override
 `
 
 type UpdateInventoryItemParams struct {
@@ -268,6 +281,7 @@ type UpdateInventoryItemParams struct {
 	ApproximateQuantity pgtype.Text    `json:"approximate_quantity"`
 	InStock             pgtype.Bool    `json:"in_stock"`
 	ExpirationDate      pgtype.Date    `json:"expiration_date"`
+	CategoryOverride    pgtype.Text    `json:"category_override"`
 	ID                  pgtype.UUID    `json:"id"`
 	UserID              pgtype.UUID    `json:"user_id"`
 }
@@ -281,6 +295,7 @@ func (q *Queries) UpdateInventoryItem(ctx context.Context, arg UpdateInventoryIt
 		arg.ApproximateQuantity,
 		arg.InStock,
 		arg.ExpirationDate,
+		arg.CategoryOverride,
 		arg.ID,
 		arg.UserID,
 	)
@@ -297,6 +312,7 @@ func (q *Queries) UpdateInventoryItem(ctx context.Context, arg UpdateInventoryIt
 		&i.ExpirationDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CategoryOverride,
 	)
 	return i, err
 }
