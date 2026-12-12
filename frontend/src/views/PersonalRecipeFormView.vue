@@ -217,7 +217,6 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="mx-auto w-full max-w-2xl px-4 pt-5 sm:px-6" :class="cookingTimer.isRunning ? 'pb-[calc(9rem+env(safe-area-inset-bottom,0px))]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'">
-    <h1 class="mb-6 text-2xl font-bold tracking-tight text-slate-950">Новый рецепт</h1>
     <p v-if="errors.server" role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{{ errors.server }}</p>
 
     <form class="space-y-7" novalidate @submit.prevent="submit">

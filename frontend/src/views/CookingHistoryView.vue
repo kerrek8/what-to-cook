@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ChevronLeft, ChevronRight, Clock3 } from 'lucide-vue-next'
+import { ChevronRight, Clock3 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { useCookingJournalStore } from '@/stores/cookingJournal'
 
@@ -25,12 +25,6 @@ onMounted(() => {
 
 <template>
   <main class="min-h-full px-4 pt-3 pb-28 flex flex-col gap-4">
-    <header class="flex items-center gap-3">
-      <RouterLink to="/profile" aria-label="Назад в профиль" class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-full text-emerald-950 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-800">
-        <ChevronLeft class="w-5 h-5" />
-      </RouterLink>
-      <h1 class="text-xl font-bold text-slate-950">История готовки</h1>
-    </header>
 
     <p v-if="!auth.isAuthenticated" class="text-sm text-slate-600">
       Войдите, чтобы сохранять историю готовки.
