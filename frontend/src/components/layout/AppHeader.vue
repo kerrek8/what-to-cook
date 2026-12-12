@@ -37,11 +37,11 @@ function onHeaderClick() {
   >
     <div class="h-12 max-w-lg mx-auto px-4 flex items-center justify-between">
       <!-- Left Back Button or Placeholder -->
-      <div class="w-10 flex items-center">
+      <div class="w-11 flex items-center">
         <button
           v-if="showBack"
           type="button"
-          class="w-10 h-10 -ml-2 text-slate-700 hover:text-[#165337] active:scale-95 transition-all rounded-xl flex items-center justify-center"
+          class="min-h-11 min-w-11 -ml-2 text-slate-700 hover:text-[#165337] active:scale-95 transition-all rounded-xl flex items-center justify-center"
           aria-label="Назад"
           @click.stop="onClickLeft"
         >
@@ -55,7 +55,7 @@ function onHeaderClick() {
       </h1>
 
       <!-- Right Spacer for Balance -->
-      <div class="w-10" />
+      <div class="w-11" />
     </div>
   </header>
 </template>
