@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRecipeStore } from '@/stores/recipe'
 import { useCookingTimerStore } from '@/stores/cookingTimer'
+import { useAuthStore } from '@/stores/auth'
+import { useCookingJournalStore } from '@/stores/cookingJournal'
 import { triggerHaptic } from '@/utils/haptics'
 import { useToastStore } from '@/stores/toast'
 import SmartConsumptionSheet from '@/components/cooking/SmartConsumptionSheet.vue'
@@ -21,11 +23,30 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const recipeStore = useRecipeStore()
+const authStore = useAuthStore()
+const cookingJournal = useCookingJournalStore()
 const timer = useCookingTimerStore()
 
 const recipeId = computed(() => Number(route.params.id))
+const cookingClientId = ref(crypto.randomUUID())
+const cookingCompletedAt = ref<string | null>(null)
 const currentStepIndex = ref(0)
 const showSmartConsumption = ref(false)
+const isFinishing = ref(false)
+const recordingError = ref(false)
+const finishedRecorded = ref(false)
+watch(recipeId, (id, previousId) => {
+  if (id !== previousId) {
+    recipeStore.resetCookSession()
+    currentStepIndex.value = 0
+    cookingClientId.value = crypto.randomUUID()
+    cookingCompletedAt.value = null
+    showSmartConsumption.value = false
+    isFinishing.value = false
+    recordingError.value = false
+    finishedRecorded.value = false
+  }
+})
 let originalThemeColor = '#FFFFFF'
 let wakeLockSentinel: any = null
 
@@ -78,6 +99,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   releaseWakeLock()
+  recipeStore.resetCookSession()
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleVisibilityChange)
     const metaTheme = document.querySelector('meta[name="theme-color"]')
@@ -108,7 +130,34 @@ function nextStep() {
   }
 }
 
-function onFinishCooking() {
+async function onFinishCooking() {
+  if (isFinishing.value || showSmartConsumption.value || finishedRecorded.value) return
+  if (!recipe.value || recipe.value.id !== recipeId.value) return
+  isFinishing.value = true
+  if (authStore.isAuthenticated) {
+    const completedAt = cookingCompletedAt.value ?? new Date().toISOString()
+    cookingCompletedAt.value = completedAt
+    try {
+      await cookingJournal.recordCooking({
+        client_id: cookingClientId.value,
+        recipe_id: recipe.value.id,
+        completed_at: completedAt
+      })
+    } catch {
+      recordingError.value = true
+      isFinishing.value = false
+      return
+    }
+  } else {
+    toast.show('Войдите, чтобы сохранять историю готовки', 'info')
+  }
+  finishedRecorded.value = true
+  recordingError.value = false
+  isFinishing.value = false
+  continueAfterFinish()
+}
+
+function continueAfterFinish() {
   triggerHaptic('success')
   if (recipe.value?.ingredients && recipe.value.ingredients.length > 0) {
     showSmartConsumption.value = true
@@ -117,11 +166,16 @@ function onFinishCooking() {
   }
 }
 
+function continueWithoutRecording() {
+  finishedRecorded.value = true
+  recordingError.value = false
+  continueAfterFinish()
+}
+
 function onConsumptionApplied(count: number) {
   if (count > 0) {
     toast.show(`Списано ${count} прод. из холодильника`, 'success')
   }
-  exitCookMode()
 }
 
 function toggleTimer() {
@@ -140,6 +194,7 @@ function resetTimer() {
 
 function exitCookMode() {
   triggerHaptic('light')
+  recipeStore.resetCookSession()
   if (typeof window !== 'undefined' && window.history.length > 1) {
     router.back()
   } else {
@@ -180,7 +235,7 @@ function onTouchEnd(e: TouchEvent) {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 bg-gradient-to-b from-[#061811] via-[#041F16] to-[#02150E] text-white flex flex-col justify-between px-5 pt-[max(1.25rem,calc(env(safe-area-inset-top,0px)+0.75rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] select-none">
+  <div class="fixed inset-0 app-frame-width z-50 overflow-y-auto break-words bg-gradient-to-b from-[#061811] via-[#041F16] to-[#02150E] text-white flex flex-col justify-between px-5 pt-[max(1.25rem,calc(env(safe-area-inset-top,0px)+0.75rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] select-none">
     <!-- Top Header Bar with Grid to completely prevent Layout Shift -->
     <div class="grid grid-cols-[60px_1fr_60px] items-center border-b border-emerald-900/60 pb-3">
       <div class="flex justify-start">
@@ -291,7 +346,7 @@ function onTouchEnd(e: TouchEvent) {
         @touchend="onTouchEnd"
       >
         <div class="flex items-center justify-between text-xs text-emerald-300/80 mb-2 font-semibold">
-          <span>Шаг {{ currentStepIndex + 1 }}</span>
+          <span>{{ totalSteps > 0 ? `Шаг ${currentStepIndex + 1}` : 'Шаги не указаны' }}</span>
           <span class="flex items-center gap-1 text-[11px] text-slate-400">
             <Volume2 class="w-3.5 h-3.5" />
             Вибрация по готовности
@@ -300,6 +355,13 @@ function onTouchEnd(e: TouchEvent) {
         <p class="text-base sm:text-lg font-medium text-white leading-relaxed flex-1 flex items-center">
           {{ currentStepText }}
         </p>
+      </div>
+      <div v-if="recordingError" class="rounded-2xl border border-rose-300/50 bg-rose-950/70 p-3 text-sm text-rose-100">
+        <p>Не удалось записать готовку. Повторите попытку или продолжите без записи.</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button type="button" class="min-h-11 rounded-xl bg-white/10 px-3 font-semibold" @click="onFinishCooking">Повторить</button>
+          <button type="button" class="min-h-11 rounded-xl px-3 font-semibold underline underline-offset-2" @click="continueWithoutRecording">Завершить без записи</button>
+        </div>
       </div>
 
       <!-- Step Navigation Buttons -->
@@ -316,10 +378,11 @@ function onTouchEnd(e: TouchEvent) {
 
         <button
           type="button"
-          class="flex-1 py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center gap-2 active:scale-95 transition-all shadow-md"
-          @click="currentStepIndex === totalSteps - 1 ? onFinishCooking() : nextStep()"
+          class="flex-1 py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-sm flex items-center justify-center gap-2 active:scale-95 transition-all shadow-md disabled:opacity-60"
+          :disabled="isFinishing"
+          @click="totalSteps === 0 || currentStepIndex === totalSteps - 1 ? onFinishCooking() : nextStep()"
         >
-          <span>{{ currentStepIndex === totalSteps - 1 ? 'Завершить готовить' : 'Следующий шаг' }}</span>
+          <span>{{ isFinishing ? 'Сохраняем…' : (totalSteps === 0 || currentStepIndex === totalSteps - 1 ? 'Завершить готовить' : 'Следующий шаг') }}</span>
           <ChevronRight class="w-5 h-5 stroke-[2.5px]" />
         </button>
       </div>
@@ -328,6 +391,7 @@ function onTouchEnd(e: TouchEvent) {
     <!-- Smart Consumption Bottom Sheet -->
     <SmartConsumptionSheet
       :is-open="showSmartConsumption"
+      :recipe-id="recipeId"
       :recipe-title="recipe?.title"
       :ingredients="recipe?.ingredients || []"
       @close="exitCookMode"

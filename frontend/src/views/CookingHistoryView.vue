@@ -43,6 +43,14 @@ onMounted(() => {
       <p v-if="journal.syncError" class="text-xs text-slate-600">
         Не удалось синхронизировать часть приготовлений. Они останутся на этом устройстве до повторной отправки.
       </p>
+      <section v-if="journal.rejectedEvents.length" aria-label="Не удалось записать готовку" class="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
+        <div v-for="event in journal.rejectedEvents" :key="event.clientId" class="flex items-start justify-between gap-3">
+          <p class="text-sm text-rose-800">{{ event.message }}</p>
+          <button type="button" class="min-h-11 shrink-0 px-3 text-sm font-semibold text-rose-900 underline underline-offset-2" @click="journal.removeRejectedEvent(event.clientId)">
+            Убрать
+          </button>
+        </div>
+      </section>
 
       <div v-if="journal.isLoadingHistory" role="status" class="py-8 text-center text-sm text-slate-500">
         Загружаем историю…

@@ -1,5 +1,12 @@
 basePath: /
 definitions:
+  dto.AddFromRecipeRequest:
+    properties:
+      confirmed:
+        items:
+          $ref: '#/definitions/dto.ConfirmedRecipeCandidate'
+        type: array
+    type: object
   dto.AddFromRecipeResponse:
     properties:
       added_count:
@@ -18,6 +25,61 @@ definitions:
       user:
         $ref: '#/definitions/dto.UserResponse'
     type: object
+  dto.ConfirmedRecipeCandidate:
+    properties:
+      inventory_item_id:
+        type: string
+      recipe_ingredient_id:
+        type: integer
+    required:
+    - inventory_item_id
+    - recipe_ingredient_id
+    type: object
+  dto.CookingEventReceipt:
+    properties:
+      id:
+        type: string
+    type: object
+  dto.CookingHistoryItem:
+    properties:
+      completed_at:
+        type: string
+      id:
+        type: string
+      recipe_id:
+        type: integer
+      title:
+        type: string
+    type: object
+  dto.CookingHistoryResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.CookingHistoryItem'
+        type: array
+      next_cursor:
+        type: string
+    type: object
+  dto.CookingSummaryResponse:
+    properties:
+      cooked_count:
+        type: integer
+      most_used_ingredient:
+        type: string
+    type: object
+  dto.CreateCookingEventRequest:
+    properties:
+      client_id:
+        type: string
+      completed_at:
+        type: string
+      recipe_id:
+        type: integer
+    required:
+    - client_id
+    - completed_at
+    - recipe_id
+    type: object
   dto.CreateInventoryItemRequest:
     properties:
       amount:
@@ -27,6 +89,9 @@ definitions:
         - few
         - medium
         - much
+        type: string
+      category:
+        maxLength: 50
         type: string
       custom_name:
         type: string
@@ -149,6 +214,8 @@ definitions:
         type: string
       display_text:
         type: string
+      id:
+        type: integer
       ingredient_id:
         type: integer
       is_pantry_essential:
@@ -179,6 +246,8 @@ definitions:
         items:
           $ref: '#/definitions/dto.RecipeIngredientResponse'
         type: array
+      possible_count:
+        type: integer
       recipe:
         $ref: '#/definitions/dto.RecipeResponse'
       total_ingredients:
@@ -220,6 +289,8 @@ definitions:
           type: string
         type: array
       is_favorite:
+        type: boolean
+      is_personal:
         type: boolean
       title:
         type: string
@@ -310,6 +381,9 @@ definitions:
         - few
         - medium
         - much
+        type: string
+      category:
+        maxLength: 50
         type: string
       custom_name:
         type: string
@@ -486,6 +560,117 @@ paths:
       summary: Register a new user
       tags:
       - auth
+  /api/v1/cooking-events:
+    get:
+      parameters:
+      - description: Page size (1-100)
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque page cursor
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CookingHistoryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List cooking history
+      tags:
+      - cooking-events
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Cooking event
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateCookingEventRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Idempotent replay
+          schema:
+            $ref: '#/definitions/dto.CookingEventReceipt'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.CookingEventReceipt'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Record a completed cooking session
+      tags:
+      - cooking-events
+  /api/v1/cooking-events/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CookingSummaryResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get cooking statistics
+      tags:
+      - cooking-events
   /api/v1/ingredients:
     get:
       parameters:
@@ -835,7 +1020,7 @@ paths:
   /api/v1/recipes:
     get:
       parameters:
-      - description: Search query by title or description
+      - description: Search by recipe title, description, or ingredients
         in: query
         name: q
         type: string
@@ -843,9 +1028,13 @@ paths:
         in: query
         name: difficulty
         type: string
-      - description: Max cooking time in minutes
+      - description: Maximum cooking time in minutes
         in: query
         name: max_time
+        type: integer
+      - description: Minimum cooking time in minutes
+        in: query
+        name: min_time
         type: integer
       - description: Limit
         in: query
@@ -862,6 +1051,12 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/dto.RecipeListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
@@ -869,6 +1064,55 @@ paths:
               type: string
             type: object
       summary: List recipes
+      tags:
+      - recipes
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Recipe JSON
+        in: formData
+        name: recipe
+        required: true
+        type: string
+      - description: Optional JPEG, PNG, or WebP image
+        in: formData
+        name: photo
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.RecipeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "413":
+          description: Request Entity Too Large
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a personal recipe
       tags:
       - recipes
   /api/v1/recipes/{id}:
@@ -980,8 +1224,57 @@ paths:
       summary: Add recipe to favorites
       tags:
       - recipes
+  /api/v1/recipes/{id}/photo:
+    get:
+      parameters:
+      - description: Recipe ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - image/jpeg
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a private recipe photo
+      tags:
+      - recipes
   /api/v1/recipes/favorites:
     get:
+      parameters:
+      - description: Search by recipe title, description, or ingredients
+        in: query
+        name: q
+        type: string
+      - description: Difficulty filter
+        in: query
+        name: difficulty
+        type: string
+      - description: Maximum cooking time in minutes
+        in: query
+        name: max_time
+        type: integer
+      - description: Minimum cooking time in minutes
+        in: query
+        name: min_time
+        type: integer
       produces:
       - application/json
       responses:
@@ -991,6 +1284,12 @@ paths:
             items:
               $ref: '#/definitions/dto.RecipeResponse'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "401":
           description: Unauthorized
           schema:
@@ -1005,11 +1304,28 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: List user favorite recipes
+      summary: List favorite recipes
       tags:
       - recipes
   /api/v1/recipes/match:
     get:
+      parameters:
+      - description: Search by recipe title, description, or ingredients
+        in: query
+        name: q
+        type: string
+      - description: Difficulty filter
+        in: query
+        name: difficulty
+        type: string
+      - description: Maximum cooking time in minutes
+        in: query
+        name: max_time
+        type: integer
+      - description: Minimum cooking time in minutes
+        in: query
+        name: min_time
+        type: integer
       produces:
       - application/json
       responses:
@@ -1017,6 +1333,12 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/dto.RecipeMatchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "401":
           description: Unauthorized
           schema:
@@ -1032,6 +1354,63 @@ paths:
       security:
       - BearerAuth: []
       summary: Match recipes against user inventory
+      tags:
+      - recipes
+  /api/v1/recipes/mine:
+    get:
+      parameters:
+      - description: Search by recipe title, description, or ingredients
+        in: query
+        name: q
+        type: string
+      - description: Difficulty filter
+        in: query
+        name: difficulty
+        type: string
+      - description: Maximum cooking time in minutes
+        in: query
+        name: max_time
+        type: integer
+      - description: Minimum cooking time in minutes
+        in: query
+        name: min_time
+        type: integer
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.RecipeListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List personal recipes
       tags:
       - recipes
   /api/v1/shopping-list:
@@ -1201,6 +1580,16 @@ paths:
         name: id
         required: true
         type: integer
+      - default: 2
+        description: Target recipe servings
+        in: query
+        name: servings
+        type: integer
+      - description: Confirmed inventory substitutions
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/dto.AddFromRecipeRequest'
       produces:
       - application/json
       responses:
@@ -1222,6 +1611,12 @@ paths:
             type: object
         "404":
           description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
           schema:
             additionalProperties:
               type: string

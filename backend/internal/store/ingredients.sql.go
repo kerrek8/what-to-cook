@@ -90,6 +90,17 @@ func (q *Queries) GetIngredientByNameCaseInsensitive(ctx context.Context, lower 
 	return i, err
 }
 
+const getIngredientNameKey = `-- name: GetIngredientNameKey :one
+SELECT ingredient_name_key($1)::text AS ingredient_key
+`
+
+func (q *Queries) GetIngredientNameKey(ctx context.Context, inputName string) (string, error) {
+	row := q.db.QueryRow(ctx, getIngredientNameKey, inputName)
+	var ingredient_key string
+	err := row.Scan(&ingredient_key)
+	return ingredient_key, err
+}
+
 const listIngredients = `-- name: ListIngredients :many
 SELECT id AS id, name AS name, category AS category,
        default_unit AS default_unit, is_pantry_essential AS is_pantry_essential,
@@ -130,13 +141,44 @@ SELECT id AS id, name AS name, category AS category,
        default_unit AS default_unit, is_pantry_essential AS is_pantry_essential,
        created_at AS created_at
 FROM ingredients
-WHERE 
-    ($1::text IS NULL OR $1::text = '' OR name ILIKE '%' || $1 || '%')
-    AND ($2::text IS NULL OR $2::text = '' OR category = $2)
-ORDER BY 
-    CASE WHEN $1::text IS NOT NULL AND $1::text != '' AND name ILIKE $1 || '%' THEN 0 ELSE 1 END,
-    is_pantry_essential DESC,
-    name ASC
+WHERE
+    (
+        $1::text IS NULL
+        OR $1::text = ''
+        OR name ILIKE '%' || $1 || '%'
+        OR ingredient_name_key(name) = ingredient_name_key($1)
+        OR to_tsvector('russian', name) @@ plainto_tsquery('russian', $1)
+        OR ingredient_name_typo_match(name, $1)
+    )
+    AND (
+        $2::text IS NULL
+        OR $2::text = ''
+        OR category = $2
+    )
+ORDER BY
+    CASE
+        WHEN $1::text IS NOT NULL
+             AND $1::text != ''
+             AND lower(translate(trim(name), 'Ёё', 'Ее')) =
+                 lower(translate(trim($1), 'Ёё', 'Ее')) THEN 0
+        WHEN $1::text IS NOT NULL
+             AND $1::text != ''
+             AND ingredient_name_key(name) = ingredient_name_key($1) THEN 1
+        WHEN $1::text IS NOT NULL
+             AND $1::text != ''
+             AND (name ILIKE $1 || '%'
+                  OR to_tsvector('russian', name) @@ plainto_tsquery('russian', $1)) THEN 2
+        WHEN $1::text IS NOT NULL
+             AND $1::text != ''
+             AND name ILIKE '%' || $1 || '%' THEN 3
+        WHEN $1::text IS NOT NULL
+             AND $1::text != ''
+             AND ingredient_name_typo_match(name, $1) THEN 4
+        ELSE 5
+    END,
+    name ASC,
+    id ASC
+LIMIT 5
 `
 
 type SearchIngredientsParams struct {

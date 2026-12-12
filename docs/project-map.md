@@ -118,8 +118,10 @@ whatcook/
 | `/api/v1/users/me*` | `user.go` | `user_service.go`, `dto/user.go`, `storage.go`, `queries/users.sql` |
 | `/api/v1/ingredients*` | `ingredient.go` | `ingredient_service.go`, `dto/ingredient.go`, `queries/ingredients.sql` |
 | `/api/v1/inventory*` | `inventory.go` | `inventory_service.go`, `dto/inventory.go`, `queries/inventory.sql` |
-| `/api/v1/recipes` и `/:id` | `recipe.go` | `recipe_service.go`, `dto/recipe.go`, `queries/recipes.sql` |
-| `/api/v1/recipes/match`, `/favorites` | `recipe.go` | inventory, pantry/allergen rules, favorites |
+| `/api/v1/recipes`, `/mine`, `/:id`, `/:id/photo` | `recipe.go` | `recipe_service.go`, private recipe photos, `dto/recipe.go`, `queries/recipes.sql` |
+| `/api/v1/recipes/match`, `/favorites` | `recipe.go` | inventory, pantry/allergen rules, shared search and favorites |
+| `/api/v1/cooking-events*` | `cooking_event.go` | `cooking_event_service.go`, `dto/cooking_event.go`, `queries/cooking_events.sql` |
+| `/api/v1/users/me/cooking-summary` | `user.go` | `user_service.go`, cooking-event aggregates |
 | `/api/v1/shopping-list*` | `shopping.go` | `shopping_service.go`, `dto/shopping.go`, `queries/shopping.sql` |
 | `/api/v1/notifications/*` | `notification.go` | `notification_service.go`, `dto/notification.go`, `queries/notifications.sql` |
 | `/swagger/*` | `gin-swagger` | generated `backend/docs/` |
@@ -137,12 +139,14 @@ whatcook/
 
 | Route | View | Основные зависимости |
 |---|---|---|
-| `/fridge` | `FridgeView.vue` | `inventory` store, `components/inventory/*`, `api/inventory.ts`, `db/index.ts` |
-| `/recipes` | `RecipesView.vue` | `recipe` store, `RecipeCard.vue`, `api/recipe.ts` |
-| `/recipes/:id` | `RecipeDetailView.vue` | `recipe` store, `SmartConsumptionSheet.vue`, shopping actions |
-| `/recipes/:id/cook` | `CookModeView.vue` | `cookingTimer` store, cooking UI |
-| `/shopping` | `ShoppingView.vue` | `shopping` store, `components/shopping/*`, `api/shopping.ts`, `db/index.ts` |
-| `/profile` | `ProfileView.vue` | `auth` store, `api/user.ts`, notifications, avatar |
+| `/fridge` | `FridgeView.vue` | `inventory` store, category catalog, `components/inventory/*`, API and Dexie |
+| `/recipes` | `RecipesView.vue` | `recipe` store, `RecipeCard.vue`, `api/recipe.ts`; tabs for match, catalog, favorites and mine |
+| `/recipes/new` | `PersonalRecipeFormView.vue` | personal recipe API, shared ingredient input, optional bounded photo |
+| `/recipes/:id` | `RecipeDetailView.vue` | `recipe` store, private image loader, smart consumption and shopping actions |
+| `/recipes/:id/cook` | `CookModeView.vue` | `cookingTimer` and `cookingJournal` stores, cooking UI |
+| `/shopping` | `ShoppingView.vue` | `shopping` store, `components/shopping/*`, API and Dexie |
+| `/profile` | `ProfileView.vue` | auth, cooking summary, notifications, avatar |
+| `/profile/history` | `CookingHistoryView.vue` | paginated cooking journal and recipe snapshots |
 | `/login` | `LoginView.vue` | `auth` store, `api/auth.ts` |
 | `/register` | `RegisterView.vue` | `auth` store, `api/auth.ts` |
 
@@ -154,7 +158,7 @@ whatcook/
 | API modules | `src/api/*.ts` | Endpoint-specific вызовы; здесь не размещать UI-состояние |
 | Types | `src/types/*.ts`, `src/types/api.ts` | Контракты API и локальных объектов |
 | Stores | `src/stores/*.ts` | Состояние, загрузка, optimistic/offline sync, бизнес-действия UI |
-| Offline DB | `src/db/index.ts`, `src/db/types.ts` | Dexie tables, cache и синхронизация локальных inventory/shopping/favorites |
+| Offline DB | `src/db/index.ts`, `src/db/types.ts` | Dexie tables, inventory/shopping sync, public and owner-scoped recipe caches, pending cooking-event queue |
 | Views | `src/views/*.vue` | Компоновка экранов и пользовательские сценарии |
 | Components | `src/components/` | Локальные UI-блоки без привязки к маршруту, где возможно |
 | PWA | `vite.config.ts`, `public/push-worker.js`, `src/stores/pwa.ts`, `src/stores/notification.ts`, `src/utils/push.ts` | Service Worker, install/update, Web Push |
@@ -169,9 +173,10 @@ whatcook/
 | Функция | Backend | Frontend |
 |---|---|---|
 | Auth | `handler/auth.go`, `service/auth_service.go`, `dto/auth.go`, `middleware/auth.go`, `pkg/token/`, `pkg/password/`, `queries/users.sql` | `api/auth.ts`, `api/client.ts`, `stores/auth.ts`, `views/LoginView.vue`, `views/RegisterView.vue`, `router/index.ts` |
-| Профиль, аллергены, pantry, аватар | `handler/user.go`, `service/user_service.go`, `dto/user.go`, `storage/storage.go`, `queries/users.sql` | `api/user.ts`, `stores/auth.ts`, `views/ProfileView.vue`, `utils/avatar.ts`, `utils/push.ts` |
-| Холодильник | `handler/inventory.go`, `service/inventory_service.go`, `dto/inventory.go`, `queries/inventory.sql` | `api/inventory.ts`, `types/inventory.ts`, `stores/inventory.ts`, `views/FridgeView.vue`, `components/inventory/`, `db/index.ts` |
-| Рецепты и matching | `handler/recipe.go`, `service/recipe_service.go`, `service/recipe_worker.go`, `dto/recipe.go`, `queries/recipes.sql`, `storage/storage.go` | `api/recipe.ts`, `types/recipe.ts`, `stores/recipe.ts`, `views/RecipesView.vue`, `RecipeDetailView.vue`, `CookModeView.vue`, `components/recipes/`, `utils/servings.ts` |
+| Профиль, аллергены, pantry, аватар и сводка готовки | `handler/user.go`, `service/user_service.go`, `dto/user.go`, `storage/storage.go`, `queries/users.sql`, cooking-event aggregates | `api/user.ts`, `stores/auth.ts`, `views/ProfileView.vue`, `views/CookingHistoryView.vue`, `utils/avatar.ts` |
+| Холодильник | `handler/inventory.go`, `service/inventory_service.go`, `dto/inventory.go`, `queries/inventory.sql` | `api/inventory.ts`, `types/inventory.ts`, `stores/inventory.ts`, `utils/productCategories.ts`, `views/FridgeView.vue`, `components/inventory/`, `db/index.ts` |
+| Рецепты, идентичность и поиск | `handler/recipe.go`, `service/recipe_service.go`, `service/personal_recipe_service.go`, `service/recipe_worker.go`, `dto/recipe.go`, `queries/recipes.sql`, migrations | `api/recipe.ts`, `types/recipe.ts`, `stores/recipe.ts`, `views/RecipesView.vue`, `PersonalRecipeFormView.vue`, `RecipeDetailView.vue`, `CookModeView.vue`, `utils/ingredientIdentity.ts`, `utils/recipeSearch.ts` |
+| Журнал готовки | `handler/cooking_event.go`, `service/cooking_event_service.go`, `dto/cooking_event.go`, `queries/cooking_events.sql`, migrations | `api/cookingJournal.ts`, `stores/cookingJournal.ts`, `views/CookingHistoryView.vue`, `db/index.ts` |
 | Список покупок | `handler/shopping.go`, `service/shopping_service.go`, `dto/shopping.go`, `queries/shopping.sql` | `api/shopping.ts`, `types/shopping.ts`, `stores/shopping.ts`, `views/ShoppingView.vue`, `components/shopping/`, `db/index.ts` |
 | Web Push и сроки годности | `handler/notification.go`, `service/notification_service.go`, `dto/notification.go`, `queries/notifications.sql` | `api/notifications.ts`, `stores/notification.ts`, `stores/pwa.ts`, `utils/push.ts`, `public/push-worker.js` |
 | Таймер готовки | — | `stores/cookingTimer.ts`, `components/common/FloatingTimerPill.vue`, `views/CookModeView.vue`, `utils/haptics.ts` |

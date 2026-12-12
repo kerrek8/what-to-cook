@@ -18,11 +18,12 @@ import (
 )
 
 type mockRecipeService struct {
+	service.RecipeService
 	listFunc          func(ctx context.Context, userID *uuid.UUID, q dto.RecipeQuery) (dto.RecipeListResponse, error)
 	getByIDFunc       func(ctx context.Context, userID *uuid.UUID, id int32) (*dto.RecipeResponse, error)
-	matchFunc         func(ctx context.Context, userID uuid.UUID) (dto.RecipeMatchResponse, error)
+	matchFunc         func(ctx context.Context, userID uuid.UUID, q dto.RecipeQuery) (dto.RecipeMatchResponse, error)
 	setFavoriteFunc   func(ctx context.Context, userID uuid.UUID, recipeID int32, isFav bool) error
-	listFavoritesFunc func(ctx context.Context, userID uuid.UUID) ([]dto.RecipeResponse, error)
+	listFavoritesFunc func(ctx context.Context, userID uuid.UUID, q dto.RecipeQuery) ([]dto.RecipeResponse, error)
 }
 
 func (m *mockRecipeService) List(ctx context.Context, userID *uuid.UUID, q dto.RecipeQuery) (dto.RecipeListResponse, error) {
@@ -39,9 +40,9 @@ func (m *mockRecipeService) GetByID(ctx context.Context, userID *uuid.UUID, id i
 	return nil, service.ErrRecipeNotFound
 }
 
-func (m *mockRecipeService) Match(ctx context.Context, userID uuid.UUID) (dto.RecipeMatchResponse, error) {
+func (m *mockRecipeService) Match(ctx context.Context, userID uuid.UUID, q dto.RecipeQuery) (dto.RecipeMatchResponse, error) {
 	if m.matchFunc != nil {
-		return m.matchFunc(ctx, userID)
+		return m.matchFunc(ctx, userID, q)
 	}
 	return dto.RecipeMatchResponse{}, nil
 }
@@ -53,9 +54,9 @@ func (m *mockRecipeService) SetFavorite(ctx context.Context, userID uuid.UUID, r
 	return nil
 }
 
-func (m *mockRecipeService) ListFavorites(ctx context.Context, userID uuid.UUID) ([]dto.RecipeResponse, error) {
+func (m *mockRecipeService) ListFavorites(ctx context.Context, userID uuid.UUID, q dto.RecipeQuery) ([]dto.RecipeResponse, error) {
 	if m.listFavoritesFunc != nil {
-		return m.listFavoritesFunc(ctx, userID)
+		return m.listFavoritesFunc(ctx, userID, q)
 	}
 	return []dto.RecipeResponse{}, nil
 }
@@ -152,7 +153,7 @@ func TestRecipeHandler_GetByID_NotFound(t *testing.T) {
 func TestRecipeHandler_Match_Success(t *testing.T) {
 	uid := uuid.New()
 	mockSvc := &mockRecipeService{
-		matchFunc: func(ctx context.Context, userID uuid.UUID) (dto.RecipeMatchResponse, error) {
+		matchFunc: func(ctx context.Context, userID uuid.UUID, q dto.RecipeQuery) (dto.RecipeMatchResponse, error) {
 			assert.Equal(t, uid, userID)
 			return dto.RecipeMatchResponse{
 				Items: []dto.RecipeMatchItem{
@@ -218,7 +219,7 @@ func TestRecipeHandler_Favorites_AddAndRemove(t *testing.T) {
 func TestRecipeHandler_ListFavorites_Success(t *testing.T) {
 	authUID := uuid.New()
 	mockSvc := &mockRecipeService{
-		listFavoritesFunc: func(ctx context.Context, userID uuid.UUID) ([]dto.RecipeResponse, error) {
+		listFavoritesFunc: func(ctx context.Context, userID uuid.UUID, q dto.RecipeQuery) ([]dto.RecipeResponse, error) {
 			assert.Equal(t, authUID, userID)
 			return []dto.RecipeResponse{
 				{ID: 1, Title: "Паста"},

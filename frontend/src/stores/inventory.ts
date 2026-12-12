@@ -16,6 +16,8 @@ import {
 } from '@/api/inventory'
 import { useAuthStore } from './auth'
 import { getFreshnessInfo } from '@/utils/freshness'
+import { getProductCategory, productCategoryCatalog } from '@/utils/productCategories'
+
 
 
 export interface AddItemData {
@@ -26,7 +28,6 @@ export interface AddItemData {
   unit?: string | null
   approximateQuantity?: 'few' | 'medium' | 'much' | null
   expirationDate?: string | null
-  isPantryEssential?: boolean
 }
 
 export const useInventoryStore = defineStore('inventory', () => {
@@ -41,11 +42,10 @@ export const useInventoryStore = defineStore('inventory', () => {
   const authStore = useAuthStore()
 
   const categories = computed(() => {
-    const set = new Set<string>()
-    items.value.forEach((item) => {
-      if (item.category) set.add(item.category)
-    })
-    return Array.from(set)
+    const categoryKeys = new Set(items.value.map((item) => getProductCategory(item.category).key))
+    return productCategoryCatalog
+      .filter((category) => categoryKeys.has(category.key))
+      .map((category) => category.label)
   })
 
   const expiringCount = computed(() => {
@@ -80,7 +80,8 @@ export const useInventoryStore = defineStore('inventory', () => {
         return info.status === 'warning' || info.status === 'danger'
       })
     } else if (activeCategory.value !== 'all') {
-      result = result.filter((item) => item.category === activeCategory.value)
+      const activeCategoryKey = getProductCategory(activeCategory.value).key
+      result = result.filter((item) => getProductCategory(item.category).key === activeCategoryKey)
     }
 
     if (sortBy.value === 'alphabet') {
@@ -133,8 +134,8 @@ export const useInventoryStore = defineStore('inventory', () => {
       amount: data.amount ?? null,
       unit: data.unit ?? null,
       approximateQuantity: data.approximateQuantity ?? null,
+      inStock: true,
       expirationDate: data.expirationDate ?? null,
-      isPantryEssential: data.isPantryEssential ?? false,
       synced: 0,
       updatedAt: new Date().toISOString()
     })
@@ -146,6 +147,7 @@ export const useInventoryStore = defineStore('inventory', () => {
       try {
         const res = await createInventoryApi({
           ingredient_id: data.ingredientId ?? null,
+          category: data.category,
           custom_name: data.ingredientId ? null : data.name,
           amount: data.amount ?? null,
           unit: data.unit ?? null,
@@ -193,7 +195,8 @@ export const useInventoryStore = defineStore('inventory', () => {
             changes.approximateQuantity !== undefined
               ? changes.approximateQuantity
               : target.approximateQuantity,
-          in_stock: true,
+          category: changes.category !== undefined ? changes.category : target.category,
+          in_stock: changes.inStock ?? target.inStock ?? true,
           expiration_date:
             changes.expirationDate !== undefined
               ? changes.expirationDate

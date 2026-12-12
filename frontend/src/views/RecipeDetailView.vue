@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRecipeStore } from '@/stores/recipe'
 import { useInventoryStore } from '@/stores/inventory'
 import { useShoppingStore } from '@/stores/shopping'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import type { RecipeIngredientResponse } from '@/types/recipe'
-import { getImageUrl } from '@/utils/imageUrl'
-import { formatScaledAmount } from '@/utils/servings'
+import { useRecipeImage } from '@/composables/useRecipeImage'
+import { sameIngredientIdentity } from '@/utils/ingredientIdentity'
+import { formatScaledAmount, scaleAmount } from '@/utils/servings'
 import {
   ArrowLeft,
   Heart,
@@ -27,6 +29,7 @@ const router = useRouter()
 const recipeStore = useRecipeStore()
 const inventoryStore = useInventoryStore()
 const shoppingStore = useShoppingStore()
+const authStore = useAuthStore()
 const toast = useToastStore()
 
 const recipeId = computed(() => Number(route.params.id))
@@ -34,7 +37,6 @@ const isAddingToShopping = ref(false)
 const shoppingAdded = ref(false)
 const completedSteps = ref<Record<number, boolean>>({})
 const currentServings = ref(2)
-const heroImageError = ref(false)
 const activeSection = ref<'ingredients' | 'instructions'>('ingredients')
 
 onMounted(async () => {
@@ -44,13 +46,22 @@ onMounted(async () => {
   if (typeof window !== 'undefined') {
     window.scrollTo(0, 0)
   }
+  recipeStore.beginCookSession(recipeId.value)
   if (inventoryStore.items.length === 0) {
-    inventoryStore.loadInventory()
+    await inventoryStore.loadInventory()
   }
   await recipeStore.loadRecipeById(recipeId.value)
 })
 
+watch(recipeId, async (id, previousId) => {
+  if (id === previousId) return
+  recipeStore.beginCookSession(id)
+  completedSteps.value = {}
+  await recipeStore.loadRecipeById(id)
+})
+
 const recipe = computed(() => recipeStore.currentRecipe)
+const { imageUrl, imageError } = useRecipeImage(recipe)
 
 const savingProducts = computed(() => {
   if (!recipe.value) return []
@@ -59,12 +70,32 @@ const savingProducts = computed(() => {
 
 function isAvailable(ing: RecipeIngredientResponse): boolean {
   if (ing.is_pantry_essential) return true
-  const ingName = ing.name.toLowerCase().trim()
-  return inventoryStore.items.some((item) => {
-    if (ing.ingredient_id && item.ingredientId === ing.ingredient_id) return true
-    const localName = item.name.toLowerCase().trim()
-    return localName.includes(ingName) || ingName.includes(localName)
-  })
+  return inventoryStore.items.some(
+    (item) =>
+      item.inStock !== false &&
+      sameIngredientIdentity(ing.ingredient_id, ing.name, item.ingredientId, item.name)
+  )
+}
+
+function possibleMatch(ing: RecipeIngredientResponse) {
+  if (isAvailable(ing)) return null
+  return (
+    recipeStore.selectedCookCandidate(recipeId.value, ing.id) ??
+    recipeStore.possibleCookCandidate(ing.name)
+  )
+}
+
+function hasSelectedPossibleMatch(ing: RecipeIngredientResponse) {
+  return recipeStore.selectedCookCandidate(recipeId.value, ing.id) !== null
+}
+
+function selectPossibleMatch(ing: RecipeIngredientResponse) {
+  const candidate = recipeStore.possibleCookCandidate(ing.name)
+  if (candidate) recipeStore.selectCookCandidate(recipeId.value, ing.id, candidate.id)
+}
+
+function clearPossibleMatch(ing: RecipeIngredientResponse) {
+  recipeStore.clearCookCandidate(recipeId.value, ing.id)
 }
 
 const availableIngredients = computed(() => {
@@ -76,6 +107,10 @@ const missingIngredients = computed(() => {
   if (!recipe.value?.ingredients) return []
   return recipe.value.ingredients.filter((ing) => !isAvailable(ing))
 })
+
+const shoppingIngredients = computed(() =>
+  missingIngredients.value.filter((ingredient) => !hasSelectedPossibleMatch(ingredient))
+)
 
 const difficultyLabel = computed(() => {
   switch (recipe.value?.difficulty) {
@@ -131,15 +166,50 @@ function toggleStep(index: number) {
 }
 
 async function onAddToShoppingList() {
-  if (!recipe.value) return
-  if (missingIngredients.value.length === 0) {
-    toast.show('Все ингредиенты уже есть дома!', 'info')
-    return
-  }
+  if (!recipe.value || shoppingIngredients.value.length === 0) return
 
   isAddingToShopping.value = true
   try {
-    await recipeStore.addMissingToShopping(recipe.value.id, currentServings.value)
+    const hasLocalSelection = missingIngredients.value.some((ingredient) => {
+      const selected = recipeStore.selectedCookCandidate(recipe.value!.id, ingredient.id)
+      return selected != null && !selected.serverId
+    })
+
+    if (!authStore.isAuthenticated || hasLocalSelection) {
+      await shoppingStore.loadItems()
+      for (const ingredient of shoppingIngredients.value) {
+        const alreadyListed = shoppingStore.items.some((item) =>
+          sameIngredientIdentity(
+            ingredient.ingredient_id,
+            ingredient.name,
+            item.ingredientId,
+            item.name
+          )
+        )
+        if (alreadyListed) continue
+
+        await shoppingStore.addItem({
+          ingredientId: ingredient.ingredient_id || null,
+          name: ingredient.name,
+          category: ingredient.category,
+          amount: scaleAmount(ingredient.amount, 2, currentServings.value),
+          unit: ingredient.unit
+        })
+      }
+    } else {
+      const confirmed = missingIngredients.value.flatMap((ingredient) => {
+        const selected = recipeStore.selectedCookCandidate(recipe.value!.id, ingredient.id)
+        if (!selected?.serverId) return []
+        return [{
+          recipe_ingredient_id: ingredient.id,
+          inventory_item_id: selected.serverId
+        }]
+      })
+      await recipeStore.addMissingToShopping(recipe.value.id, currentServings.value, {
+        confirmed
+      })
+    }
+
     await shoppingStore.loadItems(true)
     shoppingAdded.value = true
     toast.show('Недостающие ингредиенты добавлены в список покупок', 'success')
@@ -176,11 +246,11 @@ function startCooking() {
       <!-- Hero Image & Navigation Header Overlay -->
       <div class="relative w-full h-80 bg-slate-900 overflow-hidden">
         <img
-          v-if="recipe.image_url && !heroImageError"
-          :src="getImageUrl(recipe.image_url)"
+          v-if="recipe.image_url && imageUrl && !imageError"
+          :src="imageUrl"
           :alt="recipe.title"
           class="w-full h-full object-cover"
-          @error="heroImageError = true"
+          @error="imageError = true"
         />
         <div v-else class="w-full h-full flex flex-col items-center justify-center text-slate-500 bg-slate-800">
           <ChefHat class="w-16 h-16 stroke-[1.5px] text-slate-400 mb-2" />
@@ -370,23 +440,40 @@ function startCooking() {
 
             <div
               v-for="ing in missingIngredients"
-              :key="ing.ingredient_id || ing.name"
-              class="flex items-center justify-between gap-2 py-2 px-2.5 rounded-xl bg-slate-50 text-xs text-slate-600"
+              :key="ing.id"
+              class="flex flex-col gap-2 py-2 px-2.5 rounded-xl bg-slate-50 text-xs text-slate-600"
             >
-              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                <span class="font-medium text-slate-700 truncate">{{ ing.name }}</span>
-                <span
-                  class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border leading-none shrink-0"
-                  :class="criticalityBadge(ing.criticality).className"
-                >
-                  {{ criticalityBadge(ing.criticality).label }}
-                </span>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="font-medium text-slate-700 truncate">{{ ing.name }}</span>
+                  <span
+                    class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md border leading-none shrink-0"
+                    :class="criticalityBadge(ing.criticality).className"
+                  >
+                    {{ criticalityBadge(ing.criticality).label }}
+                  </span>
+                </div>
+                <span class="text-slate-400 font-semibold shrink-0">{{ formatIngredientAmount(ing) }}</span>
               </div>
-              <span class="text-slate-400 font-semibold shrink-0">{{ formatIngredientAmount(ing) }}</span>
+              <div
+                v-if="possibleMatch(ing)"
+                class="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-900"
+              >
+                <span class="min-w-0 truncate">
+                  {{ hasSelectedPossibleMatch(ing) ? `Используем: ${possibleMatch(ing)?.name}` : `Есть похожий продукт: ${possibleMatch(ing)?.name}` }}
+                </span>
+                <button
+                  type="button"
+                  class="min-h-11 shrink-0 rounded-lg px-2 font-semibold text-amber-900 underline underline-offset-2"
+                  @click="hasSelectedPossibleMatch(ing) ? clearPossibleMatch(ing) : selectPossibleMatch(ing)"
+                >
+                  {{ hasSelectedPossibleMatch(ing) ? 'Отменить' : 'Использовать' }}
+                </button>
+              </div>
             </div>
 
-            <!-- Prominent Add to Shopping List CTA Button -->
             <button
+              v-if="shoppingIngredients.length > 0"
               type="button"
               class="mt-2 py-3 px-4 rounded-2xl flex items-center justify-center gap-2 font-bold text-xs shadow-xs transition-all active:scale-98 select-none border"
               :class="
@@ -398,9 +485,9 @@ function startCooking() {
               @click="onAddToShoppingList"
             >
               <ShoppingBag class="w-4 h-4" />
-              <span>{{ shoppingAdded ? '✓ Добавлено в список покупок' : `Добавить недостающие (${missingIngredients.length}) в список покупок` }}</span>
+              <span>{{ shoppingAdded ? '✓ Добавлено в список покупок' : `Добавить недостающие (${shoppingIngredients.length}) в список покупок` }}</span>
             </button>
-          </div>
+        </div>
         </div>
 
         <!-- Cooking Steps Checklist -->
@@ -435,7 +522,7 @@ function startCooking() {
       </div>
 
       <!-- Bottom Floating Cook CTA Button (Figma Row 4/5) -->
-      <div class="fixed bottom-4 inset-x-4 max-w-lg mx-auto z-30 safe-area-bottom">
+      <div class="fixed bottom-4 inset-x-0 app-frame-width z-30 safe-area-bottom px-4">
         <button
           type="button"
           class="w-full py-4 px-6 rounded-2xl bg-emerald-950 text-white font-bold text-base flex items-center justify-center gap-2.5 shadow-elevated hover:bg-emerald-900 active:scale-98 transition-all border border-emerald-800"

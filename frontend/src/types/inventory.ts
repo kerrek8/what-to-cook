@@ -21,6 +21,7 @@ export interface InventoryListResponse {
 
 export interface CreateInventoryItemPayload {
   ingredient_id?: number | null
+  category?: string | null
   custom_name?: string | null
   amount?: number | null
   unit?: string | null
@@ -31,6 +32,7 @@ export interface CreateInventoryItemPayload {
 
 export interface UpdateInventoryItemPayload {
   ingredient_id?: number | null
+  category?: string | null
   custom_name?: string | null
   amount?: number | null
   unit?: string | null

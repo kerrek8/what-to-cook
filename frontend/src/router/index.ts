@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useCookingJournalStore } from '@/stores/cookingJournal'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -17,6 +18,18 @@ const routes: RouteRecordRaw[] = [
     name: 'recipes',
     component: () => import('@/views/RecipesView.vue'),
     meta: { title: 'Рецепты' }
+  },
+  {
+    path: '/recipes/new',
+    name: 'recipe-create',
+    component: () => import('@/views/PersonalRecipeFormView.vue'),
+    meta: { title: 'Новый рецепт', requiresAuth: true }
+  },
+  {
+    path: '/profile/history',
+    name: 'cooking-history',
+    component: () => import('@/views/CookingHistoryView.vue'),
+    meta: { title: 'История готовки', requiresAuth: true }
   },
   {
     path: '/recipes/:id',
@@ -67,6 +80,7 @@ router.beforeEach(async (to, _from, next) => {
   if (!authStore.isInitialized) {
     await authStore.init()
   }
+  useCookingJournalStore()
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     next({ path: '/login', query: { redirect: to.fullPath } })

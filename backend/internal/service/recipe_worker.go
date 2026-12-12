@@ -450,7 +450,7 @@ func (w *RecipeWorker) normalizeRecipeWithGigaChat(ctx context.Context, raw *raw
   "ingredients": [
     {
       "name": <каноническое название продукта в нижнем регистре на русском, например "картофель", "морковь", "куриное филе">,
-      "category": <одна из: "Овощи и зелень" | "Фрукты и ягоды" | "Мясо и птица" | "Рыба и морепродукты" | "Молочные продукты" | "Бакалея" | "Соусы и приправы" | "Выпечка и десерты" | "Напитки" | "Другое">,
+      "category": <одна из: "Овощи и зелень" | "Фрукты и ягоды" | "Мясо и птица" | "Рыба и морепродукты" | "Молочные продукты" | "Яйца" | "Крупы и мука" | "Бакалея и соусы" | "Специи" | "Выпечка и десерты" | "Напитки" | "Другое">,
       "amount": <число или null>,
       "unit": <единица измерения или null>,
       "display_text": <исходный читаемый текст, например "2 шт", "300 г", "по вкусу">,
@@ -893,7 +893,7 @@ func (w *RecipeWorker) processAndSaveRecipe(ctx context.Context, raw rawCandidat
 
 		_, err = w.queries.AddRecipeIngredient(ctx, store.AddRecipeIngredientParams{
 			RecipeID:     dbRecipe.ID,
-			IngredientID: dbIng.ID,
+			IngredientID: pgtype.Int4{Int32: dbIng.ID, Valid: true},
 			Amount:       amt,
 			Unit:         unitText,
 			DisplayText:  dispText,

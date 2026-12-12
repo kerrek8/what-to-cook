@@ -188,6 +188,182 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/cooking-events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cooking-events"
+                ],
+                "summary": "List cooking history",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size (1-100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque page cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CookingHistoryResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cooking-events"
+                ],
+                "summary": "Record a completed cooking session",
+                "parameters": [
+                    {
+                        "description": "Cooking event",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateCookingEventRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Idempotent replay",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CookingEventReceipt"
+                        }
+                    },
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CookingEventReceipt"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/cooking-events/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cooking-events"
+                ],
+                "summary": "Get cooking statistics",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CookingSummaryResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/ingredients": {
             "get": {
                 "produces": [
@@ -743,7 +919,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Search query by title or description",
+                        "description": "Search by recipe title, description, or ingredients",
                         "name": "q",
                         "in": "query"
                     },
@@ -755,8 +931,14 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Max cooking time in minutes",
+                        "description": "Maximum cooking time in minutes",
                         "name": "max_time",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Minimum cooking time in minutes",
+                        "name": "min_time",
                         "in": "query"
                     },
                     {
@@ -777,6 +959,91 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/dto.RecipeListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recipes"
+                ],
+                "summary": "Create a personal recipe",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recipe JSON",
+                        "name": "recipe",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Optional JPEG, PNG, or WebP image",
+                        "name": "photo",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.RecipeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "500": {
@@ -804,7 +1071,33 @@ const docTemplate = `{
                 "tags": [
                     "recipes"
                 ],
-                "summary": "List user favorite recipes",
+                "summary": "List favorite recipes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search by recipe title, description, or ingredients",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Difficulty filter",
+                        "name": "difficulty",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Maximum cooking time in minutes",
+                        "name": "max_time",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Minimum cooking time in minutes",
+                        "name": "min_time",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -812,6 +1105,15 @@ const docTemplate = `{
                             "type": "array",
                             "items": {
                                 "$ref": "#/definitions/dto.RecipeResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
                             }
                         }
                     },
@@ -850,11 +1152,135 @@ const docTemplate = `{
                     "recipes"
                 ],
                 "summary": "Match recipes against user inventory",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search by recipe title, description, or ingredients",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Difficulty filter",
+                        "name": "difficulty",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Maximum cooking time in minutes",
+                        "name": "max_time",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Minimum cooking time in minutes",
+                        "name": "min_time",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/dto.RecipeMatchResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/recipes/mine": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recipes"
+                ],
+                "summary": "List personal recipes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search by recipe title, description, or ingredients",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Difficulty filter",
+                        "name": "difficulty",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Maximum cooking time in minutes",
+                        "name": "max_time",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Minimum cooking time in minutes",
+                        "name": "min_time",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.RecipeListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "401": {
@@ -1048,6 +1474,57 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/recipes/{id}/photo": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "recipes"
+                ],
+                "summary": "Get a private recipe photo",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Recipe ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/shopping-list": {
             "get": {
                 "security": [
@@ -1174,6 +1651,21 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 2,
+                        "description": "Target recipe servings",
+                        "name": "servings",
+                        "in": "query"
+                    },
+                    {
+                        "description": "Confirmed inventory substitutions",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AddFromRecipeRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -1203,6 +1695,15 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -1739,6 +2240,17 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "dto.AddFromRecipeRequest": {
+            "type": "object",
+            "properties": {
+                "confirmed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ConfirmedRecipeCandidate"
+                    }
+                }
+            }
+        },
         "dto.AddFromRecipeResponse": {
             "type": "object",
             "properties": {
@@ -1767,6 +2279,90 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ConfirmedRecipeCandidate": {
+            "type": "object",
+            "required": [
+                "inventory_item_id",
+                "recipe_ingredient_id"
+            ],
+            "properties": {
+                "inventory_item_id": {
+                    "type": "string"
+                },
+                "recipe_ingredient_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.CookingEventReceipt": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.CookingHistoryItem": {
+            "type": "object",
+            "properties": {
+                "completed_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "recipe_id": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.CookingHistoryResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.CookingHistoryItem"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.CookingSummaryResponse": {
+            "type": "object",
+            "properties": {
+                "cooked_count": {
+                    "type": "integer"
+                },
+                "most_used_ingredient": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.CreateCookingEventRequest": {
+            "type": "object",
+            "required": [
+                "client_id",
+                "completed_at",
+                "recipe_id"
+            ],
+            "properties": {
+                "client_id": {
+                    "type": "string"
+                },
+                "completed_at": {
+                    "type": "string"
+                },
+                "recipe_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "dto.CreateInventoryItemRequest": {
             "type": "object",
             "properties": {
@@ -1780,6 +2376,10 @@ const docTemplate = `{
                         "medium",
                         "much"
                     ]
+                },
+                "category": {
+                    "type": "string",
+                    "maxLength": 50
                 },
                 "custom_name": {
                     "type": "string"
@@ -1967,6 +2567,9 @@ const docTemplate = `{
                 "display_text": {
                     "type": "string"
                 },
+                "id": {
+                    "type": "integer"
+                },
                 "ingredient_id": {
                     "type": "integer"
                 },
@@ -2012,6 +2615,9 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/dto.RecipeIngredientResponse"
                     }
+                },
+                "possible_count": {
+                    "type": "integer"
                 },
                 "recipe": {
                     "$ref": "#/definitions/dto.RecipeResponse"
@@ -2075,6 +2681,9 @@ const docTemplate = `{
                     }
                 },
                 "is_favorite": {
+                    "type": "boolean"
+                },
+                "is_personal": {
                     "type": "boolean"
                 },
                 "title": {
@@ -2210,6 +2819,10 @@ const docTemplate = `{
                         "medium",
                         "much"
                     ]
+                },
+                "category": {
+                    "type": "string",
+                    "maxLength": 50
                 },
                 "custom_name": {
                     "type": "string"

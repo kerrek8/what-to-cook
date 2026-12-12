@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/kerrek8/what-to-cook/backend/docs"
 	"github.com/kerrek8/what-to-cook/backend/internal/config"
@@ -27,7 +28,11 @@ type Server struct {
 	router           *gin.Engine
 }
 
-func NewWithQuerier(cfg *config.Config, queries store.Querier, pushSender service.PushSender) *Server {
+func NewWithQuerier(cfg *config.Config, queries store.Querier, pushSender service.PushSender, transactionRunners ...service.RunTx) *Server {
+	var runTx service.RunTx
+	if len(transactionRunners) > 0 {
+		runTx = transactionRunners[0]
+	}
 	gin.SetMode(cfg.Server.Mode)
 
 	router := gin.New()
@@ -38,8 +43,9 @@ func NewWithQuerier(cfg *config.Config, queries store.Querier, pushSender servic
 	userService := service.NewUserService(queries)
 	ingredientService := service.NewIngredientService(queries)
 	inventoryService := service.NewInventoryService(queries)
-	recipeService := service.NewRecipeService(queries)
-	shoppingService := service.NewShoppingService(queries)
+	recipeService := service.NewRecipeService(queries, runTx)
+	shoppingService := service.NewShoppingService(queries, runTx)
+	cookingEventService := service.NewCookingEventService(queries, runTx)
 
 	if pushSender == nil {
 		pushSender = service.NewDefaultPushSender(cfg.VAPID.Subject, cfg.VAPID.PublicKey, cfg.VAPID.PrivateKey, nil)
@@ -56,6 +62,7 @@ func NewWithQuerier(cfg *config.Config, queries store.Querier, pushSender servic
 	inventoryHandler := handler.NewInventoryHandler(inventoryService)
 	recipeHandler := handler.NewRecipeHandler(recipeService)
 	shoppingHandler := handler.NewShoppingHandler(shoppingService)
+	cookingEventHandler := handler.NewCookingEventHandler(cookingEventService)
 	notificationHandler := handler.NewNotificationHandler(notificationService).WithVAPIDKey(cfg.VAPID.PublicKey)
 
 	router.GET("/health", healthHandler.Health)
@@ -110,12 +117,18 @@ func NewWithQuerier(cfg *config.Config, queries store.Querier, pushSender servic
 			}
 
 			protectedRecipes := protected.Group("/recipes")
-			{
-				protectedRecipes.GET("/match", recipeHandler.Match)
-				protectedRecipes.GET("/favorites", recipeHandler.ListFavorites)
-				protectedRecipes.POST("/:id/favorite", recipeHandler.AddFavorite)
-				protectedRecipes.DELETE("/:id/favorite", recipeHandler.RemoveFavorite)
-			}
+			protectedRecipes.POST("", recipeHandler.CreatePersonal)
+			protectedRecipes.GET("/mine", recipeHandler.ListMine)
+			protectedRecipes.GET("/:id/photo", recipeHandler.GetPersonalPhoto)
+			protectedRecipes.GET("/match", recipeHandler.Match)
+			protectedRecipes.GET("/favorites", recipeHandler.ListFavorites)
+			protectedRecipes.POST("/:id/favorite", recipeHandler.AddFavorite)
+			protectedRecipes.DELETE("/:id/favorite", recipeHandler.RemoveFavorite)
+
+			cookingEvents := protected.Group("/cooking-events")
+			cookingEvents.POST("", cookingEventHandler.Create)
+			cookingEvents.GET("", cookingEventHandler.List)
+			cookingEvents.GET("/summary", cookingEventHandler.Summary)
 
 			shopping := protected.Group("/shopping-list")
 			{
@@ -154,11 +167,17 @@ func NewWithQuerier(cfg *config.Config, queries store.Querier, pushSender servic
 
 func New(cfg *config.Config, db *pgxpool.Pool) *Server {
 	var queries store.Querier
+	var runTx service.RunTx
 	if db != nil {
 		queries = store.New(db)
+		runTx = func(ctx context.Context, operation func(store.Querier) error) error {
+			return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+				return operation(store.New(tx))
+			})
+		}
 	}
 
-	srv := NewWithQuerier(cfg, queries, nil)
+	srv := NewWithQuerier(cfg, queries, nil, runTx)
 	srv.db = db
 	return srv
 }

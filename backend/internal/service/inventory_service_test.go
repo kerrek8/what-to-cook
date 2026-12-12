@@ -92,7 +92,7 @@ func TestInventoryService_List(t *testing.T) {
 					ID:             pgtype.UUID{Bytes: itemID, Valid: true},
 					UserID:         pgtype.UUID{Bytes: uid, Valid: true},
 					IngredientID:   pgtype.Int4{Int32: 1, Valid: true},
-					IngredientName: pgtype.Text{String: "Молоко", Valid: true},
+					IngredientName: "Молоко",
 					InStock:        true,
 					CreatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
 					UpdatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
@@ -119,12 +119,13 @@ func TestInventoryService_GetByID_Success(t *testing.T) {
 	mockStore := &mockInventoryQuerier{
 		getFunc: func(ctx context.Context, arg store.GetInventoryItemByIDAndUserIDParams) (store.GetInventoryItemByIDAndUserIDRow, error) {
 			return store.GetInventoryItemByIDAndUserIDRow{
-				ID:         pgtype.UUID{Bytes: itemID, Valid: true},
-				UserID:     pgtype.UUID{Bytes: uid, Valid: true},
-				CustomName: pgtype.Text{String: "Домашний соус", Valid: true},
-				InStock:    true,
-				CreatedAt:  pgtype.Timestamptz{Time: time.Now(), Valid: true},
-				UpdatedAt:  pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				ID:             pgtype.UUID{Bytes: itemID, Valid: true},
+				UserID:         pgtype.UUID{Bytes: uid, Valid: true},
+				CustomName:     pgtype.Text{String: "Домашний соус", Valid: true},
+				IngredientName: "Домашний соус",
+				InStock:        true,
+				CreatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				UpdatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
 			}, nil
 		},
 	}
@@ -159,24 +160,28 @@ func TestInventoryService_Create_Success(t *testing.T) {
 	unit := "g"
 	approx := "medium"
 	expDate := "2026-11-15"
+	category := "Яйца"
 
 	mockStore := &mockInventoryQuerier{
 		createFunc: func(ctx context.Context, arg store.CreateInventoryItemParams) (store.InventoryItem, error) {
 			assert.Equal(t, uid, uuid.UUID(arg.UserID.Bytes))
 			assert.Equal(t, ingID, arg.IngredientID.Int32)
+			assert.True(t, arg.CategoryOverride.Valid)
+			assert.Equal(t, category, arg.CategoryOverride.String)
 			return store.InventoryItem{
 				ID: pgtype.UUID{Bytes: itemID, Valid: true},
 			}, nil
 		},
 		getFunc: func(ctx context.Context, arg store.GetInventoryItemByIDAndUserIDParams) (store.GetInventoryItemByIDAndUserIDRow, error) {
 			return store.GetInventoryItemByIDAndUserIDRow{
-				ID:             pgtype.UUID{Bytes: itemID, Valid: true},
-				UserID:         pgtype.UUID{Bytes: uid, Valid: true},
-				IngredientID:   pgtype.Int4{Int32: ingID, Valid: true},
-				IngredientName: pgtype.Text{String: "Куриное филе", Valid: true},
-				InStock:        true,
-				CreatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
-				UpdatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				ID:                 pgtype.UUID{Bytes: itemID, Valid: true},
+				UserID:             pgtype.UUID{Bytes: uid, Valid: true},
+				IngredientID:       pgtype.Int4{Int32: ingID, Valid: true},
+				IngredientCategory: category,
+				IngredientName:     "Куриное филе",
+				InStock:            true,
+				CreatedAt:          pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				UpdatedAt:          pgtype.Timestamptz{Time: time.Now(), Valid: true},
 			}, nil
 		},
 	}
@@ -188,11 +193,13 @@ func TestInventoryService_Create_Success(t *testing.T) {
 		Unit:                &unit,
 		ApproximateQuantity: &approx,
 		ExpirationDate:      &expDate,
+		Category:            &category,
 	})
 
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	assert.Equal(t, "Куриное филе", res.Name)
+	assert.Equal(t, category, res.Category)
 }
 
 func TestInventoryService_Create_CustomIngredient_AutoCreated(t *testing.T) {
@@ -230,7 +237,7 @@ func TestInventoryService_Create_CustomIngredient_AutoCreated(t *testing.T) {
 				ID:             pgtype.UUID{Bytes: itemID, Valid: true},
 				UserID:         pgtype.UUID{Bytes: uid, Valid: true},
 				IngredientID:   pgtype.Int4{Int32: 42, Valid: true},
-				IngredientName: pgtype.Text{String: "паприка копченая", Valid: true},
+				IngredientName: "паприка копченая",
 				CustomName:     pgtype.Text{String: customName, Valid: true},
 				InStock:        true,
 				CreatedAt:      pgtype.Timestamptz{Time: time.Now(), Valid: true},
@@ -274,20 +281,24 @@ func TestInventoryService_Update_Success(t *testing.T) {
 	itemID := uuid.New()
 	inStock := false
 	expDate := "2026-12-01"
+	category := "Овощи и зелень"
 
 	mockStore := &mockInventoryQuerier{
 		getFunc: func(ctx context.Context, arg store.GetInventoryItemByIDAndUserIDParams) (store.GetInventoryItemByIDAndUserIDRow, error) {
 			return store.GetInventoryItemByIDAndUserIDRow{
-				ID:         pgtype.UUID{Bytes: itemID, Valid: true},
-				UserID:     pgtype.UUID{Bytes: uid, Valid: true},
-				CustomName: pgtype.Text{String: "Суп", Valid: true},
-				InStock:    inStock,
-				CreatedAt:  pgtype.Timestamptz{Time: time.Now(), Valid: true},
-				UpdatedAt:  pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				ID:                 pgtype.UUID{Bytes: itemID, Valid: true},
+				UserID:             pgtype.UUID{Bytes: uid, Valid: true},
+				CustomName:         pgtype.Text{String: "Суп", Valid: true},
+				InStock:            inStock,
+				CreatedAt:          pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				UpdatedAt:          pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				IngredientCategory: category,
 			}, nil
 		},
 		updateFunc: func(ctx context.Context, arg store.UpdateInventoryItemParams) (store.InventoryItem, error) {
 			assert.Equal(t, itemID, uuid.UUID(arg.ID.Bytes))
+			assert.True(t, arg.CategoryOverride.Valid)
+			assert.Equal(t, category, arg.CategoryOverride.String)
 			assert.False(t, arg.InStock.Bool)
 			return store.InventoryItem{}, nil
 		},
@@ -297,11 +308,13 @@ func TestInventoryService_Update_Success(t *testing.T) {
 	res, err := svc.Update(context.Background(), uid, itemID, dto.UpdateInventoryItemRequest{
 		InStock:        &inStock,
 		ExpirationDate: &expDate,
+		Category:       &category,
 	})
 
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	assert.False(t, res.InStock)
+	assert.Equal(t, category, res.Category)
 }
 
 func TestInventoryService_Delete_Success(t *testing.T) {

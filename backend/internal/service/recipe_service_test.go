@@ -17,22 +17,22 @@ import (
 
 type mockRecipeQuerier struct {
 	store.Querier
-	getUserFunc             func(ctx context.Context, id pgtype.UUID) (store.User, error)
-	listInvFunc             func(ctx context.Context, id pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error)
-	listRecipesFunc         func(ctx context.Context, arg store.ListRecipesParams) ([]store.Recipe, error)
-	countRecipesFunc        func(ctx context.Context, arg store.CountRecipesParams) (int64, error)
-	getRecipeFunc           func(ctx context.Context, id int32) (store.Recipe, error)
-	getRecipeIngFunc        func(ctx context.Context, id int32) ([]store.GetRecipeIngredientsRow, error)
-	getAllIngFunc           func(ctx context.Context) ([]store.GetAllRecipeIngredientsWithDetailsRow, error)
-	listFavoriteRecipesFunc func(ctx context.Context, userID pgtype.UUID) ([]store.Recipe, error)
-	listFavFunc             func(ctx context.Context, id pgtype.UUID) ([]int32, error)
-	isFavFunc               func(ctx context.Context, arg store.IsRecipeFavoriteParams) (bool, error)
-	addFavFunc              func(ctx context.Context, arg store.AddRecipeFavoriteParams) error
-	removeFavFunc           func(ctx context.Context, arg store.RemoveRecipeFavoriteParams) error
-	listExcludedFunc        func(ctx context.Context, userID pgtype.UUID) ([]int32, error)
-	listPantryFunc          func(ctx context.Context, userID pgtype.UUID) ([]int32, error)
-	getRecipeStepsFunc      func(ctx context.Context, recipeID int32) ([]store.GetRecipeStepsRow, error)
-	getAllStepsFunc         func(ctx context.Context) ([]store.GetAllRecipeStepsRow, error)
+	getUserFunc              func(ctx context.Context, id pgtype.UUID) (store.User, error)
+	listInvFunc              func(ctx context.Context, id pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error)
+	listRecipesFunc          func(ctx context.Context, arg store.ListRecipesParams) ([]store.Recipe, error)
+	countRecipesFunc         func(ctx context.Context, arg store.CountRecipesParams) (int64, error)
+	getRecipeFunc            func(ctx context.Context, id int32) (store.Recipe, error)
+	getRecipeIngFunc         func(ctx context.Context, id int32) ([]store.GetRecipeIngredientsRow, error)
+	getRecipeByIDsFunc       func(ctx context.Context, ids []int32) ([]store.GetRecipeIngredientsForRecipeIDsRow, error)
+	listFavoriteRecipesFunc  func(ctx context.Context, arg store.ListFavoriteRecipesParams) ([]store.Recipe, error)
+	listFavFunc              func(ctx context.Context, id pgtype.UUID) ([]int32, error)
+	isFavFunc                func(ctx context.Context, arg store.IsRecipeFavoriteParams) (bool, error)
+	addFavFunc               func(ctx context.Context, arg store.AddRecipeFavoriteParams) error
+	removeFavFunc            func(ctx context.Context, arg store.RemoveRecipeFavoriteParams) error
+	listExcludedFunc         func(ctx context.Context, userID pgtype.UUID) ([]int32, error)
+	listPantryFunc           func(ctx context.Context, userID pgtype.UUID) ([]int32, error)
+	getRecipeStepsFunc       func(ctx context.Context, recipeID int32) ([]store.GetRecipeStepsRow, error)
+	getRecipeStepsForIDsFunc func(ctx context.Context, ids []int32) ([]store.GetRecipeStepsForRecipeIDsRow, error)
 }
 
 func (m *mockRecipeQuerier) ListUserExcludedIngredientIDs(ctx context.Context, userID pgtype.UUID) ([]int32, error) {
@@ -56,16 +56,12 @@ func (m *mockRecipeQuerier) GetRecipeSteps(ctx context.Context, recipeID int32) 
 	return nil, nil
 }
 
-func (m *mockRecipeQuerier) GetAllRecipeSteps(ctx context.Context) ([]store.GetAllRecipeStepsRow, error) {
-	if m.getAllStepsFunc != nil {
-		return m.getAllStepsFunc(ctx)
-	}
-	return nil, nil
-}
-
-func (m *mockRecipeQuerier) ListAllRecipesForMatch(ctx context.Context) ([]store.Recipe, error) {
+func (m *mockRecipeQuerier) ListAllRecipesForMatch(ctx context.Context, arg store.ListAllRecipesForMatchParams) ([]store.Recipe, error) {
 	if m.listRecipesFunc != nil {
-		return m.listRecipesFunc(ctx, store.ListRecipesParams{LimitVal: 1000})
+		return m.listRecipesFunc(ctx, store.ListRecipesParams{
+			Query: arg.Query, Difficulty: arg.Difficulty, MaxTime: arg.MaxTime,
+			MinTime: arg.MinTime, LimitVal: 1000,
+		})
 	}
 	return nil, nil
 }
@@ -112,16 +108,30 @@ func (m *mockRecipeQuerier) GetRecipeIngredients(ctx context.Context, id int32) 
 	return nil, nil
 }
 
-func (m *mockRecipeQuerier) GetAllRecipeIngredientsWithDetails(ctx context.Context) ([]store.GetAllRecipeIngredientsWithDetailsRow, error) {
-	if m.getAllIngFunc != nil {
-		return m.getAllIngFunc(ctx)
+func (m *mockRecipeQuerier) GetVisibleRecipeByID(ctx context.Context, arg store.GetVisibleRecipeByIDParams) (store.Recipe, error) {
+	if m.getRecipeFunc != nil {
+		return m.getRecipeFunc(ctx, arg.ID)
+	}
+	return store.Recipe{}, pgx.ErrNoRows
+}
+
+func (m *mockRecipeQuerier) GetRecipeIngredientsForRecipeIDs(ctx context.Context, ids []int32) ([]store.GetRecipeIngredientsForRecipeIDsRow, error) {
+	if m.getRecipeByIDsFunc != nil {
+		return m.getRecipeByIDsFunc(ctx, ids)
 	}
 	return nil, nil
 }
 
-func (m *mockRecipeQuerier) ListFavoriteRecipes(ctx context.Context, userID pgtype.UUID) ([]store.Recipe, error) {
+func (m *mockRecipeQuerier) GetRecipeStepsForRecipeIDs(ctx context.Context, ids []int32) ([]store.GetRecipeStepsForRecipeIDsRow, error) {
+	if m.getRecipeStepsForIDsFunc != nil {
+		return m.getRecipeStepsForIDsFunc(ctx, ids)
+	}
+	return nil, nil
+}
+
+func (m *mockRecipeQuerier) ListFavoriteRecipes(ctx context.Context, arg store.ListFavoriteRecipesParams) ([]store.Recipe, error) {
 	if m.listFavoriteRecipesFunc != nil {
-		return m.listFavoriteRecipesFunc(ctx, userID)
+		return m.listFavoriteRecipesFunc(ctx, arg)
 	}
 	return nil, nil
 }
@@ -256,8 +266,8 @@ func TestRecipeService_Match(t *testing.T) {
 				{ID: 3, Title: "Курица с арахисом", CookingTimeMinutes: 40},
 			}, nil
 		},
-		getAllIngFunc: func(ctx context.Context) ([]store.GetAllRecipeIngredientsWithDetailsRow, error) {
-			return []store.GetAllRecipeIngredientsWithDetailsRow{
+		getRecipeByIDsFunc: func(ctx context.Context, ids []int32) ([]store.GetRecipeIngredientsForRecipeIDsRow, error) {
+			return []store.GetRecipeIngredientsForRecipeIDsRow{
 				// Recipe 1: Курица (есть) + Соль (базовый) -> 100%
 				{RecipeID: 1, IngredientID: 1, IngredientName: "Курица", IsPantryEssential: false},
 				{RecipeID: 1, IngredientID: 4, IngredientName: "Соль", IsPantryEssential: true},
@@ -272,7 +282,7 @@ func TestRecipeService_Match(t *testing.T) {
 	}
 
 	svc := service.NewRecipeService(mockStore)
-	res, err := svc.Match(context.Background(), uid)
+	res, err := svc.Match(context.Background(), uid, dto.RecipeQuery{})
 
 	require.NoError(t, err)
 	assert.Equal(t, 2, res.Total)
@@ -302,9 +312,10 @@ func TestRecipeService_Match_MatchesByCustomNameWhenIngredientIDNil(t *testing.T
 		listInvFunc: func(ctx context.Context, id pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error) {
 			return []store.ListInventoryItemsByUserIDRow{
 				{
-					IngredientID: pgtype.Int4{Valid: false},
-					CustomName:   pgtype.Text{String: "  курица ", Valid: true},
-					InStock:      true,
+					IngredientID:  pgtype.Int4{Valid: false},
+					CustomName:    pgtype.Text{String: "  курица ", Valid: true},
+					IngredientKey: "куриц",
+					InStock:       true,
 				},
 			}, nil
 		},
@@ -313,15 +324,15 @@ func TestRecipeService_Match_MatchesByCustomNameWhenIngredientIDNil(t *testing.T
 				{ID: 1, Title: "Куриный суп", CookingTimeMinutes: 25},
 			}, nil
 		},
-		getAllIngFunc: func(ctx context.Context) ([]store.GetAllRecipeIngredientsWithDetailsRow, error) {
-			return []store.GetAllRecipeIngredientsWithDetailsRow{
-				{RecipeID: 1, IngredientID: 1, IngredientName: "Курица", IsPantryEssential: false},
+		getRecipeByIDsFunc: func(ctx context.Context, ids []int32) ([]store.GetRecipeIngredientsForRecipeIDsRow, error) {
+			return []store.GetRecipeIngredientsForRecipeIDsRow{
+				{RecipeID: 1, IngredientID: 1, IngredientName: "Курица", IngredientKey: "куриц", IsPantryEssential: false},
 			}, nil
 		},
 	}
 
 	svc := service.NewRecipeService(mockStore)
-	res, err := svc.Match(context.Background(), uid)
+	res, err := svc.Match(context.Background(), uid, dto.RecipeQuery{})
 
 	require.NoError(t, err)
 	require.Len(t, res.Items, 1)
@@ -348,8 +359,8 @@ func TestRecipeService_Match_EmptyCustomPantryDoesNotFallbackToDefaults(t *testi
 		listRecipesFunc: func(ctx context.Context, arg store.ListRecipesParams) ([]store.Recipe, error) {
 			return []store.Recipe{{ID: 1, Title: "Курица с солью"}}, nil
 		},
-		getAllIngFunc: func(ctx context.Context) ([]store.GetAllRecipeIngredientsWithDetailsRow, error) {
-			return []store.GetAllRecipeIngredientsWithDetailsRow{
+		getRecipeByIDsFunc: func(ctx context.Context, ids []int32) ([]store.GetRecipeIngredientsForRecipeIDsRow, error) {
+			return []store.GetRecipeIngredientsForRecipeIDsRow{
 				{RecipeID: 1, IngredientID: 1, IngredientName: "Курица", IsPantryEssential: false},
 				{RecipeID: 1, IngredientID: 4, IngredientName: "Соль", IsPantryEssential: true},
 			}, nil
@@ -357,7 +368,7 @@ func TestRecipeService_Match_EmptyCustomPantryDoesNotFallbackToDefaults(t *testi
 	}
 
 	svc := service.NewRecipeService(mockStore)
-	res, err := svc.Match(context.Background(), uid)
+	res, err := svc.Match(context.Background(), uid, dto.RecipeQuery{})
 
 	require.NoError(t, err)
 	require.Len(t, res.Items, 1)
@@ -399,15 +410,60 @@ func TestRecipeService_SetFavorite(t *testing.T) {
 func TestRecipeService_ListFavorites(t *testing.T) {
 	uid := uuid.New()
 	mockStore := &mockRecipeQuerier{
-		listFavoriteRecipesFunc: func(ctx context.Context, userID pgtype.UUID) ([]store.Recipe, error) {
-			return []store.Recipe{
-				{ID: 1, Title: "Паста"},
-			}, nil
+		listFavoriteRecipesFunc: func(ctx context.Context, arg store.ListFavoriteRecipesParams) ([]store.Recipe, error) {
+			assert.Equal(t, "сельдь", arg.Query.String)
+			assert.Equal(t, "легко", arg.Difficulty.String)
+			assert.Equal(t, int32(30), arg.MaxTime.Int32)
+			return []store.Recipe{{ID: 1, Title: "Паста"}}, nil
 		},
 	}
 	svc := service.NewRecipeService(mockStore)
-	res, err := svc.ListFavorites(context.Background(), uid)
+	res, err := svc.ListFavorites(context.Background(), uid, dto.RecipeQuery{
+		Query: "сельдь", Difficulty: "легко", MaxTime: 30,
+	})
 	require.NoError(t, err)
 	assert.Len(t, res, 1)
 	assert.Equal(t, int32(1), res[0].ID)
+}
+
+func TestRecipeService_MatchIncludesRecipeWithOnePossibleCandidateAtHalfCoverage(t *testing.T) {
+	userID := uuid.New()
+	inventoryID := uuid.New()
+	mockStore := &mockRecipeQuerier{
+		getUserFunc: func(ctx context.Context, id pgtype.UUID) (store.User, error) {
+			return store.User{ID: id}, nil
+		},
+		listInvFunc: func(ctx context.Context, id pgtype.UUID) ([]store.ListInventoryItemsByUserIDRow, error) {
+			return []store.ListInventoryItemsByUserIDRow{{
+				ID:             pgtype.UUID{Bytes: inventoryID, Valid: true},
+				IngredientID:   pgtype.Int4{Int32: 10, Valid: true},
+				InStock:        true,
+				IngredientName: "яйца куриные",
+				IngredientKey:  "курин\x1fяйц",
+			}}, nil
+		},
+		listRecipesFunc: func(ctx context.Context, arg store.ListRecipesParams) ([]store.Recipe, error) {
+			return []store.Recipe{
+				{ID: 1, Title: "Яичница"},
+				{ID: 2, Title: "Другое блюдо"},
+			}, nil
+		},
+		getRecipeByIDsFunc: func(ctx context.Context, ids []int32) ([]store.GetRecipeIngredientsForRecipeIDsRow, error) {
+			return []store.GetRecipeIngredientsForRecipeIDsRow{
+				{ID: 11, RecipeID: 1, IngredientID: 1, IngredientName: "яйцо", IngredientKey: "яйц"},
+				{ID: 12, RecipeID: 1, IngredientID: 2, IngredientName: "соль", IngredientKey: "сол"},
+				{ID: 21, RecipeID: 2, IngredientID: 3, IngredientName: "рыба", IngredientKey: "рыб"},
+				{ID: 22, RecipeID: 2, IngredientID: 4, IngredientName: "укроп", IngredientKey: "укроп"},
+			}, nil
+		},
+	}
+
+	result, err := service.NewRecipeService(mockStore).Match(context.Background(), userID, dto.RecipeQuery{})
+	require.NoError(t, err)
+	require.Len(t, result.Items, 1)
+	assert.Equal(t, "Яичница", result.Items[0].Recipe.Title)
+	assert.Equal(t, 0, result.Items[0].AvailableCount)
+	assert.Equal(t, 1, result.Items[0].PossibleCount)
+	assert.Equal(t, 0, result.Items[0].MatchPercentage)
+	assert.False(t, result.Items[0].CanCookNow)
 }

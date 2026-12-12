@@ -5,6 +5,8 @@ import type { Ingredient } from '@/types/api'
 import type { AddShoppingItemPayload } from '@/stores/shopping'
 import { useToastStore } from '@/stores/toast'
 import BaseBottomSheet from '@/components/common/BaseBottomSheet.vue'
+import IngredientNameInput from '@/components/common/IngredientNameInput.vue'
+import { getProductCategory, productCategoryCatalog } from '@/utils/productCategories'
 import { Plus, Check } from 'lucide-vue-next'
 
 const props = defineProps<{
@@ -32,26 +34,8 @@ const unit = ref<string>('шт')
 const catalog = ref<Ingredient[]>([])
 const isSearching = ref(false)
 
-const categories = [
-  'Овощи и зелень',
-  'Фрукты и ягоды',
-  'Мясо и птица',
-  'Молочные продукты',
-  'Рыба и морепродукты',
-  'Бакалея и соусы',
-  'Специи',
-  'Другое'
-]
-
+const categories = productCategoryCatalog
 const units = ['шт', 'кг', 'г', 'л', 'мл', 'уп']
-
-const suggestions = computed(() => {
-  const q = itemName.value.trim().toLowerCase()
-  if (!q) return []
-  return catalog.value
-    .filter((item) => item.name.toLowerCase().includes(q))
-    .slice(0, 5)
-})
 
 async function loadCatalog() {
   if (catalog.value.length > 0) return
@@ -66,9 +50,12 @@ async function loadCatalog() {
   }
 }
 
-function selectSuggestion(item: Ingredient) {
-  itemName.value = item.name
-  selectedCategory.value = item.category
+function searchIngredients(query: string) {
+  return getIngredientsApi({ q: query })
+}
+
+function selectIngredient(item: Ingredient) {
+  selectedCategory.value = getProductCategory(item.category).label
   selectedIngredientId.value = item.id
   if (item.defaultUnit) {
     unit.value = item.defaultUnit
@@ -136,29 +123,18 @@ watch(
     <div class="flex flex-col gap-4">
       <!-- Item Name Input -->
       <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+        <label for="shopping-item-name" class="block text-xs font-semibold text-slate-700 mb-1.5">
           Название товара *
         </label>
-        <input
+        <IngredientNameInput
+          id="shopping-item-name"
           v-model="itemName"
-          type="text"
+          :items="catalog"
+          :loading="isSearching"
           placeholder="Например, Оливковое масло..."
-          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700 focus:bg-white transition-all"
+          @select="selectIngredient"
+          :search="searchIngredients"
         />
-
-        <!-- Autocomplete Suggestions -->
-        <div v-if="suggestions.length > 0" class="mt-1.5 rounded-xl border border-slate-200 bg-white shadow-md divide-y divide-slate-100 overflow-hidden">
-          <button
-            v-for="item in suggestions"
-            :key="item.id"
-            type="button"
-            class="w-full px-3.5 py-2 text-left flex items-center justify-between hover:bg-emerald-50/50 transition-colors"
-            @click="selectSuggestion(item)"
-          >
-            <span class="text-sm font-medium text-emerald-950">{{ item.name }}</span>
-            <span class="text-xs text-slate-400">{{ item.category }}</span>
-          </button>
-        </div>
       </div>
 
       <!-- Category Selector -->
@@ -168,7 +144,7 @@ watch(
           v-model="selectedCategory"
           class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-700"
         >
-          <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
+          <option v-for="category in categories" :key="category.key" :value="category.label">{{ category.label }}</option>
         </select>
       </div>
 

@@ -38,6 +38,15 @@ type UpdateShoppingItemStatusRequest struct {
 	IsBought bool `json:"is_bought"`
 }
 
+type ConfirmedRecipeCandidate struct {
+	RecipeIngredientID int32  `json:"recipe_ingredient_id" binding:"required,gt=0"`
+	InventoryItemID    string `json:"inventory_item_id" binding:"required,uuid"`
+}
+
+type AddFromRecipeRequest struct {
+	Confirmed []ConfirmedRecipeCandidate `json:"confirmed,omitempty"`
+}
+
 type AddFromRecipeResponse struct {
 	RecipeID   int32                  `json:"recipe_id"`
 	AddedCount int                    `json:"added_count"`

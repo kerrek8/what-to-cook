@@ -34,7 +34,7 @@ function handleTabClick(targetPath: string) {
 <template>
   <nav
     v-if="!route.meta.hideTabBar"
-    class="fixed bottom-0 inset-x-0 z-40 max-w-lg mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200/80 safe-area-bottom shadow-lg"
+    class="fixed bottom-0 inset-x-0 app-frame-width z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 safe-area-bottom shadow-lg"
   >
     <div class="flex items-center justify-around h-14 px-2">
       <RouterLink
@@ -42,7 +42,7 @@ function handleTabClick(targetPath: string) {
         :key="tab.path"
         :to="tab.path"
         replace
-        class="relative flex flex-col items-center justify-center flex-1 py-1 transition-all group"
+        class="relative flex h-full flex-col items-center justify-center flex-1 transition-all group"
         :class="route.path.startsWith(tab.path) ? 'text-emerald-950 font-semibold' : 'text-slate-400 hover:text-slate-600'"
         @click="handleTabClick(tab.path)"
       >

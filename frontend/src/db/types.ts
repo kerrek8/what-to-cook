@@ -12,7 +12,7 @@ export interface LocalInventoryItem {
   unit?: string | null
   approximateQuantity?: QuantityLevel | null
   expirationDate?: string | null
-  isPantryEssential: boolean
+  inStock?: boolean
   synced: number
   updatedAt: string
 }
@@ -33,7 +33,7 @@ export interface LocalShoppingItem {
 
 export interface CachedFavoriteRecipe {
   id: number
-  recipe: RecipeResponse
+  recipe: import('@/types/recipe').RecipeResponse
   updatedAt: string
 }
 
@@ -44,3 +44,15 @@ export interface PendingCookingEvent {
   completedAt: string
 }
 
+export interface CachedRecipe {
+  id: number
+  recipe: RecipeResponse
+  updatedAt: string
+}
+
+export interface CachedPersonalRecipe {
+  ownerId: string
+  id: number
+  recipe: RecipeResponse
+  updatedAt: string
+}
