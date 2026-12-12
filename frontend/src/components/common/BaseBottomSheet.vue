@@ -2,6 +2,7 @@
 import { ref, watch, onUnmounted } from 'vue'
 import { X } from 'lucide-vue-next'
 import { registerModalOpen, registerModalClose } from '@/utils/modalStack'
+import { shouldDismissBottomSheet } from '@/utils/bottomSheetGesture'
 
 const props = withDefaults(
   defineProps<{
@@ -44,7 +45,7 @@ function onTouchMove(e: TouchEvent) {
 function onTouchEnd() {
   if (!isDragging.value) return
   isDragging.value = false
-  if (dragOffsetY.value > 80) {
+  if (shouldDismissBottomSheet(dragOffsetY.value)) {
     close()
   }
   dragOffsetY.value = 0
@@ -148,7 +149,6 @@ onUnmounted(() => {
         <!-- Drag Handle with swipe-to-dismiss gesture -->
         <div
           class="pt-3 pb-2 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none"
-          @click="close"
           @touchstart="onTouchStart"
           @touchmove="onTouchMove"
           @touchend="onTouchEnd"
