@@ -118,6 +118,7 @@ watch(
   <BaseBottomSheet
     :show="visible"
     title="Добавить в список покупок"
+    :swipe-from-content="true"
     @update:show="visible = $event"
   >
     <div class="flex flex-col gap-4">
