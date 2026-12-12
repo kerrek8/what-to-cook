@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
-import { ArrowLeft, ImagePlus, Plus, Trash2, X } from 'lucide-vue-next'
+import { ImagePlus, Plus, Trash2, X } from 'lucide-vue-next'
 import IngredientNameInput from '@/components/common/IngredientNameInput.vue'
 import { getIngredientsApi } from '@/api/ingredients'
 import { createPersonalRecipeApi, type PersonalRecipeInput } from '@/api/personalRecipe'
@@ -217,9 +217,6 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="mx-auto w-full max-w-2xl px-4 pt-5 sm:px-6" :class="cookingTimer.isRunning ? 'pb-[calc(9rem+env(safe-area-inset-bottom,0px))]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'">
-    <button type="button" class="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700" @click="router.back()">
-      <ArrowLeft class="h-4 w-4" /> Назад
-    </button>
     <h1 class="mb-6 text-2xl font-bold tracking-tight text-slate-950">Новый рецепт</h1>
     <p v-if="errors.server" role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{{ errors.server }}</p>
 
